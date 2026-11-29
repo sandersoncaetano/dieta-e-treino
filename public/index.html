@@ -8550,7 +8550,9 @@ window.MOVES = (function () {
       // Plano novo só quando o período detalhado terminou (normalmente na segunda) e antes da prova.
       var p0 = trPlano(); if (!p0 || trTentou[hj] || hj > trMeta().prova) return;
       var ate = p0.ate || (p0.semanas && p0.semanas[0] ? addDias(p0.semanas[0].inicio, 6) : hj);
-      if (ate >= hj) return;
+      // Também refaz quando não há nenhuma corrida planejada nos próximos 7 dias (ex.: fim de semana, antes da semana nova).
+      var temProx = (p0.semanas || []).some(function (w) { return (w.sessoes || []).some(function (x) { return x.data > hj && x.data <= addDias(hj, 7); }); });
+      if (ate >= hj && temProx) return;
       if (Date.now() - new Date(p0.criado).getTime() < 3600e3) return;
     }
     trTentou[hj] = 1; trBusy = true; trMsg = '';
