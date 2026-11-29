@@ -774,6 +774,13 @@ input, textarea { padding: 10px 12px; }
 .cfg-aviso { margin: 0; color: var(--warn); font-weight: 600; min-height: 1em; }
 .fi-sug { justify-self: start; max-width: none; text-align: left; } .fi-ex textarea, .fi-ex > input { width: 100%; box-sizing: border-box; font: inherit; min-height: 44px; }
 #strava-ov { z-index: 9300; }
+#semana-bt { width: 100%; margin-top: 10px; }
+.sem-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .sem-nav .sem-seta { flex: none; min-width: 48px; min-height: 48px; border-radius: 14px; border: 0; background: var(--mat); color: var(--fg); font-size: 1.4rem; }
+.sem-dia { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--mat); } .sem-dia.hoje { outline: 2px solid var(--accent); } .sem-dia.passou { opacity: .7; }
+.sem-cab { display: flex; align-items: center; gap: 8px; } .sem-dia > .tip { margin: 0; }
+.sem-item summary { display: flex; gap: 8px; align-items: center; cursor: pointer; min-height: 40px; font-weight: 600; } .sem-ic { flex: none; }
+.sem-ex { margin: 4px 0 6px; padding-left: 28px; display: grid; gap: 4px; } .sem-ex li { display: flex; justify-content: space-between; gap: 10px; } .sem-ex small { color: var(--muted); white-space: nowrap; }
+.sem-item p { margin: 2px 0 4px 28px; } .sem-item .link { margin-left: 28px; max-width: none; text-align: left; justify-self: start; display: inline-block; }
 .fab-bts { display: flex; flex-wrap: wrap; gap: 8px; } .fab-nome { display: grid; } .fab-nome small { color: var(--muted); }
 .fab-prev { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 12px; background: #ebf1f8; }
 #fab-ov textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .85rem; }
@@ -837,7 +844,7 @@ input, textarea { padding: 10px 12px; }
 
 <div class="gut" id="treino-seg-box" hidden><div class="col"><div class="seg seg-treino" role="tablist" aria-label="Tipo de treino">
   <button type="button" role="tab" id="ts-academia"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg><span>Academia</span></button><button type="button" role="tab" id="ts-cardio"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4.5 12 2.5-6H21"/></svg><span>Cardio</span></button><button type="button" role="tab" id="ts-lombar"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7.5v5.5M5 11.5c3 1.2 11 1.2 14 0M6.5 20c2.5-3.5 8.5-3.5 11 0"/></svg><span>Pilates</span></button><button type="button" role="tab" id="ts-planos" hidden>Planos</button>
-</div></div></div>
+</div><button type="button" class="howbtn" id="semana-bt" onclick="window.abreSemana && window.abreSemana()">📅 Programação da semana</button></div></div>
 <div class="week gut" id="week"><div class="col" id="week-box"></div></div>
 
 <main class="gut"><div class="col">
@@ -3720,6 +3727,66 @@ window.MOVES = (function () {
     desenha();
   }
   window.abreTour = abreTour;
+
+  /* Programação da semana: academia, corrida (plano do treinador) e pilates, dia a dia. */
+  function abreSemana() {
+    if (document.getElementById('sem-ov')) return;
+    var hoje = Store.day(), seg0 = hoje, ofs = 0;
+    var ov = h('div', { class: 'cfg-ov', id: 'sem-ov', role: 'dialog', 'aria-label': 'Programação da semana' }), bb = h('div', { class: 'cfg-box' });
+    ov.appendChild(bb); document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+    function fecha() { ov.remove(); document.body.style.overflow = ''; }
+    var pil = PERFIL.pilates_dias || (PERFIL.legado ? [2, 4] : null);
+    function dia(d) {
+      var w = weekday(d), it = [], feito = false;
+      var linhaTit = h('div', { class: 'sem-cab' }, h('b', { text: DIAS_SEM[w] + ', ' + ddmm(d) }), d === hoje ? h('span', { class: 'tr-tag', text: 'hoje' }) : null);
+      var box = h('div', { class: 'sem-dia' + (d === hoje ? ' hoje' : '') + (d < hoje ? ' passou' : '') }, linhaTit);
+      var resumo = PERFIL.legado && DIA[w] ? DIA[w].split(': ')[1] : '';
+      if (resumo && resumo !== 'descanso') box.appendChild(h('p', { class: 'tip', text: resumo.charAt(0).toUpperCase() + resumo.slice(1) }));
+      if (pratica('academia')) Object.keys(TREINOS).filter(function (k) { return TREINOS[k].day === w; }).forEach(function (k) {
+        var t = TREINOS[k], ok = !!Store.get('treinos', d + '_' + k);
+        var dt = h('details', { class: 'sem-item' }, h('summary', {}, h('span', { class: 'sem-ic', 'aria-hidden': 'true', text: '🏋️' }), h('span', { text: (ok ? '✓ ' : '') + 'Treino ' + k + ' · ' + t.name })));
+        var ul = h('ul', { class: 'sem-ex' });
+        t.ex.forEach(function (e) { var l = loadOf(e); ul.appendChild(h('li', {}, h('span', { text: e.name }), h('small', { text: e.sets + ' × ' + e.reps + (l.kg != null ? ' · ' + fmtN(l.kg, 1) + ' kg' + (e.unit ? ' ' + e.unit : '') : '') }))); });
+        dt.appendChild(ul); box.appendChild(dt); it.push(1);
+        var ir = h('button', { type: 'button', class: 'link', text: 'Abrir este treino' });
+        ir.addEventListener('click', function () { fecha(); gymDate = d; sel = k; location.hash = 'academia'; try { buildGymTop(); renderGym(); } catch (e) {} });
+        dt.appendChild(ir);
+      });
+      if (temCardio()) {
+        var s = trSessaoDe(d);
+        if (s) {
+          var alvo = [s.km ? fmtN(s.km, 1) + ' km' : '', s.pace ? s.pace + '/km' : '', s.fc_max ? 'FC até ' + s.fc_max : ''].filter(Boolean).join(' · ');
+          var fe = trCorridas().some(function (r) { return r.data === d; }) || cardioTudo().some(function (r) { return r.v.data === d; });
+          var dc = h('details', { class: 'sem-item' }, h('summary', {}, h('span', { class: 'sem-ic', 'aria-hidden': 'true', text: '🏃' }), h('span', { text: (fe ? '✓ ' : '') + (s.titulo || s.tipo) + (s.opcional ? ' (opcional)' : '') })));
+          if (alvo) dc.appendChild(h('p', { class: 'tr-alvo', text: alvo })); if (s.descricao) dc.appendChild(h('p', { text: s.descricao }));
+          box.appendChild(dc); it.push(1);
+        }
+      }
+      if (pratica('pilates') && pil && pil.indexOf(w) >= 0) {
+        var pa = window.PIL ? window.PIL.atual() : { ex: [] }, fp = !!(Store.get('lombar', d) && Object.keys((Store.get('lombar', d) || {}).done || {}).length);
+        var dp = h('details', { class: 'sem-item' }, h('summary', {}, h('span', { class: 'sem-ic', 'aria-hidden': 'true', text: '🧘' }), h('span', { text: (fp ? '✓ ' : '') + 'Pilates · ' + pa.ex.length + ' exercícios' })));
+        var ulp = h('ul', { class: 'sem-ex' }); pa.ex.forEach(function (e) { ulp.appendChild(h('li', {}, h('span', { text: e.name }), h('small', { text: e.dose || '' }))); }); dp.appendChild(ulp);
+        box.appendChild(dp); it.push(1);
+      }
+      var ev = eventoDe ? eventoDe(d) : null, fer = feriadoDe ? feriadoDe(d) : null;
+      if (fer || ev) box.appendChild(h('p', { class: 'tip', text: '📌 ' + [fer, ev && ev.texto].filter(Boolean).join(' · ') }));
+      if (!it.length) box.appendChild(h('p', { class: 'tip', text: 'Descanso' }));
+      return box;
+    }
+    function desenha() {
+      bb.textContent = '';
+      var x = h('button', { type: 'button', class: 'cfg-x', 'aria-label': 'Fechar', text: '✕' }); x.addEventListener('click', fecha);
+      bb.appendChild(h('div', { class: 'cfg-top' }, h('h1', { text: 'Programação' }), x));
+      var ini = addDias(seg0, ofs * 7), fim = addDias(ini, 6);
+      var ant = h('button', { type: 'button', class: 'sem-seta', 'aria-label': 'Semana anterior', text: '‹' }), prox = h('button', { type: 'button', class: 'sem-seta', 'aria-label': 'Próxima semana', text: '›' });
+      ant.addEventListener('click', function () { ofs--; desenha(); }); prox.addEventListener('click', function () { ofs++; desenha(); });
+      bb.appendChild(h('div', { class: 'sem-nav' }, ant, h('b', { text: ddmm(ini) + ' a ' + ddmm(fim) + (ofs === 0 ? ' · próximos 7 dias' : '') }), prox));
+      var temPlano = false; for (var i = 0; i < 7; i++) { var d = addDias(ini, i); if (trSessaoDe(d)) temPlano = true; bb.appendChild(dia(d)); }
+      if (temCardio() && !temPlano && ofs > 0) bb.appendChild(h('p', { class: 'tip', text: 'As corridas desta semana aparecem quando o treinador montar o plano dela (ele refaz o plano toda segunda).' }));
+    }
+    desenha();
+  }
+  window.abreSemana = abreSemana;
 
   /* Strava: cada pessoa cadastra o próprio app no Strava (de graça) e conecta por ele. */
   function abreStrava() {
