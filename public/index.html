@@ -7616,9 +7616,9 @@ window.MOVES = (function () {
       '<circle cx="64" cy="64" r="40" fill="none" stroke="var(--ring-p)" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C2 * fp).toFixed(1) + ' ' + C2.toFixed(1) + '" transform="rotate(-90 64 64)"/></svg>';
     box.appendChild(h('div', { class: 'resumo-aneis' }, an,
       h('div', { class: 'ra-txt' },
-        h('div', { class: 'ra-num' }, h('b', { text: nInt(Math.abs(left)) }), h('span', { text: left >= 0 ? 'kcal restantes de ' + nInt(meta) : 'kcal acima da meta de ' + nInt(meta) })),
+        h('div', { class: 'ra-num' }, h('b', { text: nInt(k) }), h('span', { text: 'kcal comidas de ' + nInt(meta) })),
         h('div', { class: 'ra-leg' },
-          h('span', {}, h('i', { class: 'ra-k' }), document.createTextNode(nInt(k) + ' kcal comidas')),
+          h('span', {}, h('i', { class: 'ra-k' }), document.createTextNode(left >= 0 ? (foodDate === today ? 'faltam ' : 'sobraram ') + nInt(left) + ' kcal' : nInt(-left) + ' kcal acima da meta')),
           h('span', {}, h('i', { class: 'ra-p' }), document.createTextNode(nInt(p) + ' g de proteína · ' + (p >= pm.min ? 'meta atingida' : 'meta ' + pm.min)))))));
     // Gordura e carboidrato: faixa mínima e máxima; a barra mostra onde está dentro do máximo.
     var mm = macroMeta(foodDate), md = macrosDia(foodDate), hj = foodDate === today;
