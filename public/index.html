@@ -774,6 +774,7 @@ input, textarea { padding: 10px 12px; }
 .cfg-aviso { margin: 0; color: var(--warn); font-weight: 600; min-height: 1em; }
 .fi-sug { justify-self: start; max-width: none; text-align: left; } .fi-ex textarea, .fi-ex > input { width: 100%; box-sizing: border-box; font: inherit; min-height: 44px; }
 #strava-ov { z-index: 9300; }
+.tr-prog { margin: 18px 0 4px; font-size: 1.1rem; }
 .fab-bts { display: flex; flex-wrap: wrap; gap: 8px; } .fab-nome { display: grid; } .fab-nome small { color: var(--muted); }
 .fab-prev { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 12px; background: #ebf1f8; }
 #fab-ov textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .85rem; }
@@ -8511,8 +8512,9 @@ window.MOVES = (function () {
     var hoje = Store.day(), ja = trCorridas().some(function (r) { return r.data === hoje; });
     var ini = ja ? addDias(hoje, 1) : hoje, fim = addDias(segDe(ini), 6);
     if (diaNum(fim) - diaNum(ini) < 3) fim = addDias(fim, 7);
-    var prova = trMeta().prova; if (fim > prova) fim = prova;
-    return { ini: ini, fim: fim };
+    var prova = trMeta().prova, fim2 = addDias(fim, 7); if (fim > prova) fim = prova; if (fim2 > prova) fim2 = prova;
+    // fim: quando o plano é refeito (fim da semana atual); fim2: até onde as sessões vêm detalhadas (inclui a próxima semana).
+    return { ini: ini, fim: fim, fim2: fim2 };
   }
   function trPrompt() {
     var m = trMeta(), hoje = Store.day(), rs = trCorridas(true).filter(function (r) { return r.data >= addDias(hoje, -60); });
@@ -8535,9 +8537,9 @@ window.MOVES = (function () {
       'Dias com musculação nos últimos 14 dias: ' + JSON.stringify(gym),
       (function () { var e = diasEspeciais(addDias(hoje, -14), m.prova); return e.length ? 'Feriados e eventos (passados e previstos): ' + e.join('; ') + '. Num feriado ou evento ele pode não correr: não trate como falha; nos próximos, prefira não marcar sessão-chave ou marque opcional.' : ''; })(),
       antSes.length ? 'Sessões que você planejou para os últimos 14 dias (compare com o que foi feito): ' + JSON.stringify(antSes) : 'Ainda não havia plano anterior.',
-      'Tarefas: 1) Analise a semana que passou e a tendência (pace, FC, deriva cardíaca, regularidade dos parciais) em relação à meta e ao que foi planejado. 2) Estime o tempo que ele faria hoje nos ' + m.km + ' km em esforço de prova, se houver base. 3) Detalhe as sessões SÓ de ' + trPeriodo().ini + ' a ' + trPeriodo().fim + ', seguindo a disponibilidade por dia acima (corridas de manhã). ' + (trPeriodo().fim === m.prova ? 'A prova cai nesse período: inclua-a como última sessão. ' : '') + '4) Para cada semana seguinte até a prova, dê só o título e o foco em uma frase (progressão de no máximo cerca de 10% de volume por semana e semana final mais leve). Seja realista: se a meta parecer difícil para o prazo, diga e sugira uma meta intermediária, mas mantenha o plano voltado à meta.',
+      'Tarefas: 1) Analise a semana que passou e a tendência (pace, FC, deriva cardíaca, regularidade dos parciais) em relação à meta e ao que foi planejado. 2) Estime o tempo que ele faria hoje nos ' + m.km + ' km em esforço de prova, se houver base. 3) Detalhe as sessões de ' + trPeriodo().ini + ' a ' + trPeriodo().fim2 + ' (esta semana e a próxima), todas em semana.sessoes, seguindo a disponibilidade por dia acima (corridas de manhã). Nos intervalados, diga na descrição quantos tiros, a distância ou o tempo de cada um, o pace e a recuperação. ' + (trPeriodo().fim2 === m.prova ? 'A prova cai nesse período: inclua-a como última sessão. ' : '') + '4) Para cada semana depois de ' + trPeriodo().fim2 + ' até a prova, dê só o título e o foco em uma frase (progressão de no máximo cerca de 10% de volume por semana e semana final mais leve). Seja realista: se a meta parecer difícil para o prazo, diga e sugira uma meta intermediária, mas mantenha o plano voltado à meta.',
       'Use português do Brasil, frases curtas e diretas (descrição de cada sessão com no máximo 140 caracteres; análise com no máximo 3 frases). Paces no formato m:ss. Não use aspas duplas dentro dos textos.',
-      'Responda com JSON: {"nivel":"bom|ok|atencao","analise":"2 a 4 frases sobre a última corrida e a tendência","estimativa_seg":número ou null,"chance":"alta|media|baixa","resumo":"1 frase sobre onde ele está em relação à meta","alertas":["até 3 textos"],"semana":{"titulo":"curto","foco":"1 frase","sessoes":[{"data":"AAAA-MM-DD","tipo":"leve|longo|progressivo|ritmo|intervalado|regenerativo|prova","titulo":"curto","descricao":"como fazer, incluindo aquecimento e desaquecimento quando houver","km":número,"pace":"m:ss ou faixa m:ss-m:ss","fc_max":número ou null,"opcional":true ou false}]},"proximas":[{"inicio":"AAAA-MM-DD (segunda)","titulo":"curto","foco":"1 frase"}]}'
+      'Responda com JSON: {"nivel":"bom|ok|atencao","analise":"2 a 4 frases sobre a última corrida e a tendência","estimativa_seg":número ou null,"chance":"alta|media|baixa","resumo":"1 frase sobre onde ele está em relação à meta","alertas":["até 3 textos"],"semana":{"titulo":"curto","foco":"1 frase","sessoes":[{"data":"AAAA-MM-DD","tipo":"leve|longo|progressivo|ritmo|intervalado|regenerativo|prova","titulo":"curto","descricao":"como fazer, incluindo aquecimento e desaquecimento quando houver","km":número,"pace":"m:ss ou faixa m:ss-m:ss","fc_max":número ou null,"opcional":true ou false}]},"proximas":[{"inicio":"AAAA-MM-DD da segunda-feira","titulo":"curto","foco":"1 frase"}]}'
     ].join('\n\n');
   }
   function trAtualiza(auto) {
@@ -8557,13 +8559,25 @@ window.MOVES = (function () {
       if (!sample) throw new Error('indisponivel');
       return sample.json(trPrompt(), { modelTier: 'default', cache: false });
     }).then(function (r) {
-      var per = trPeriodo(), lista = r.semana ? [Object.assign({ inicio: segDe(per.ini) }, r.semana)].concat(Array.isArray(r.proximas) ? r.proximas : []) : (Array.isArray(r.semanas) ? r.semanas : []);
+      var per = trPeriodo(), s0 = r.semana && Array.isArray(r.semana.sessoes) ? r.semana.sessoes.map(function (x) { return String(x.data || ''); }).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort()[0] : null;
+      var lista = r.semana ? [Object.assign({ inicio: segDe(s0 || per.ini) }, r.semana)].concat(Array.isArray(r.proximas) ? r.proximas : []) : (Array.isArray(r.semanas) ? r.semanas : []);
       var sem = lista.slice(0, 8).map(function (w) {
         return { inicio: String(w.inicio || ''), titulo: String(w.titulo || ''), foco: String(w.foco || ''),
           sessoes: (Array.isArray(w.sessoes) ? w.sessoes : []).slice(0, 7).map(function (x) {
             return { data: String(x.data || ''), tipo: String(x.tipo || 'leve'), titulo: String(x.titulo || ''), descricao: String(x.descricao || ''), km: Number(x.km) || null, pace: String(x.pace || ''), fc_max: Number(x.fc_max) || null, opcional: x.opcional === true };
           }) };
       });
+      // Cada sessão na semana dela (a IA manda esta semana e a próxima juntas).
+      sem.forEach(function (w) { w.inicio = /^\d{4}-\d{2}-\d{2}/.test(w.inicio) ? segDe(w.inicio.slice(0, 10)) : ''; });
+      sem = sem.filter(function (w) { return w.inicio; });
+      var todasS = []; sem.forEach(function (w) { todasS = todasS.concat(w.sessoes); w.sessoes = []; });
+      todasS.forEach(function (x) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data)) return;
+        var ini = segDe(x.data), w = sem.filter(function (y) { return y.inicio === ini; })[0];
+        if (!w) { w = { inicio: ini, titulo: 'Semana', foco: '', sessoes: [] }; sem.push(w); }
+        w.sessoes.push(x);
+      });
+      sem.sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; });
       if (!sem.length) throw new Error('vazio');
       Store.set('treinador', 'plano', { nivel: ['bom', 'ok', 'atencao'].indexOf(r.nivel) > -1 ? r.nivel : 'ok', analise: String(r.analise || ''), resumo: String(r.resumo || ''),
         estimativa_seg: Number(r.estimativa_seg) || null, chance: String(r.chance || ''), alertas: (Array.isArray(r.alertas) ? r.alertas : []).slice(0, 3).map(String),
@@ -8709,6 +8723,23 @@ window.MOVES = (function () {
       var ps = trSessao(prox, feitoDia, ''); ps.style.borderTop = '0'; ps.style.padding = '0'; ps.querySelector('.tr-dia').remove(); ps.style.gridTemplateColumns = '1fr';
       pb.appendChild(ps); box.appendChild(pb);
     }
+    // Programação: as próximas sessões, semana a semana, logo depois do próximo treino.
+    if (p && p.semanas) {
+      box.appendChild(h('h3', { class: 'tr-prog', text: 'Programação' }));
+      p.semanas.forEach(function (w) {
+        if (!/^\d{4}-\d{2}-\d{2}/.test(String(w.inicio || ''))) return;
+        w = Object.assign({}, w, { inicio: segDe(String(w.inicio).slice(0, 10)) });
+        var fim = addDias(w.inicio, 6), atual = hoje >= w.inicio && hoje <= fim;
+        if (fim < hoje || w.inicio > m.prova) return;
+        if (!(w.sessoes && w.sessoes.length) && w.inicio <= hoje) return;
+        if (!(w.sessoes && w.sessoes.length) && w !== p.semanas[0]) { box.appendChild(h('div', { class: 'tr-sem' }, h('b', { text: (w.titulo || 'Semana') + ' ' }), h('span', { class: 'tip', text: br(w.inicio).slice(0, 5) + ' a ' + br(fim).slice(0, 5) }), w.foco ? h('p', { class: 'tip', text: w.foco }) : null, h('p', { class: 'tip', text: 'Os treinos desta semana aparecem quando o plano for refeito: sozinho na segunda ou agora, em Refazer plano.' }))); return; }
+        var d = h('details', { class: 'tr-sem' }, h('summary', {}, document.createTextNode((w.titulo || 'Semana') + ' '), h('span', { text: br(w.inicio).slice(0, 5) + ' a ' + br(fim).slice(0, 5) })));
+        if (atual || fim >= hoje && w.inicio <= addDias(hoje, 7)) d.open = true;
+        if (w.foco) d.appendChild(h('p', { class: 'tip', text: w.foco }));
+        (w.sessoes || []).forEach(function (x) { d.appendChild(trSessao(x, feitoDia, hoje)); });
+        box.appendChild(d);
+      });
+    }
     // Retorno da última corrida contra o plano (app)
     var ultR = rs[rs.length - 1];
     if (p && ultR && ultR.data >= addDias(hoje, -3)) {
@@ -8729,19 +8760,6 @@ window.MOVES = (function () {
       box.appendChild(v);
     }
     trGraf(box, m);
-    // Plano por semana
-    if (p && p.semanas) {
-      p.semanas.forEach(function (w) {
-        var fim = addDias(w.inicio, 6), atual = hoje >= w.inicio && hoje <= fim;
-        if (fim < hoje) return;
-        if (!(w.sessoes && w.sessoes.length) && w !== p.semanas[0]) { box.appendChild(h('div', { class: 'tr-sem' }, h('b', { text: (w.titulo || 'Semana') + ' ' }), h('span', { class: 'tip', text: br(w.inicio).slice(0, 5) + ' a ' + br(fim).slice(0, 5) }), w.foco ? h('p', { class: 'tip', text: w.foco }) : null)); return; }
-        var d = h('details', { class: 'tr-sem' }, h('summary', {}, document.createTextNode((w.titulo || 'Semana') + ' '), h('span', { text: br(w.inicio).slice(0, 5) + ' a ' + br(fim).slice(0, 5) })));
-        if (atual || w === p.semanas[0]) d.open = true;
-        if (w.foco) d.appendChild(h('p', { class: 'tip', text: w.foco }));
-        (w.sessoes || []).forEach(function (x) { d.appendChild(trSessao(x, feitoDia, hoje)); });
-        box.appendChild(d);
-      });
-    }
     // Ações
     var ac = h('div', { class: 'tr-acoes' });
     var bt = h('button', { type: 'button', class: 'howbtn', id: 'tr-go', text: trBusy ? 'Montando o plano...' : p ? 'Refazer plano' : 'Montar meu plano' });
@@ -8752,7 +8770,7 @@ window.MOVES = (function () {
     ac.appendChild(bt); ac.appendChild(be); depois(head, ac);
     var acFim = ac;
     if (trMsg) acFim = depois(acFim, h('p', { class: 'tip', 'aria-live': 'polite', text: trMsg }));
-    if (!p && !trBusy) box.appendChild(h('p', { class: 'tip', text: 'O plano detalha a semana atual e é refeito sozinho toda segunda. Cada corrida que chega do Strava é comparada com o planejado na hora.' }));
+    if (!p && !trBusy) box.appendChild(h('p', { class: 'tip', text: 'O plano detalha esta semana e a próxima e é refeito sozinho toda segunda. Cada corrida que chega do Strava é comparada com o planejado na hora.' }));
     if (trEdita) {
       var fN = h('input', { id: 'tr-nome', value: m.nome }), fD = h('input', { id: 'tr-data', type: 'date', value: m.prova });
       var fK = h('input', { id: 'tr-km', type: 'number', step: 'any', min: '1', value: m.km }), fP = h('input', { id: 'tr-pace', value: clock(m.pace), placeholder: '6:30' });
