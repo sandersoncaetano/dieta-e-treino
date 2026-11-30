@@ -8029,6 +8029,28 @@ window.MOVES = (function () {
       (r.foto ? 'Há uma foto anexada: pode ser do prato pronto ou da receita escrita. Use-a para completar ou conferir ingredientes e quantidades, mas o texto tem prioridade. ' : '') +
       'Receita: ' + (r.nome || '(sem nome, sugira um)') + '. ' + (r.porcoes ? 'Rende ' + r.porcoes + (r.porcoes === 1 ? ' porção' : ' porções') : 'Rendimento não informado pelo usuário') + (r.peso_g ? ', com ' + r.peso_g + ' g de peso pronto' : '') + '. Ingredientes: ' + (r.ingredientes || '(veja a foto)') + (r.preparo ? '. Modo de preparo: ' + r.preparo : '');
   }
+  function recAtualizaRefeicoes(id, c, velho, velhoP) {
+    var all = Store.all('refeicoes') || {}, n = 0, K = ['kcal', 'proteina_g', 'gordura_g', 'carbo_g'];
+    Object.keys(all).forEach(function (mid) {
+      var m = all[mid]; if (!m || !m.receita || m.receita.id !== id || !(m.data >= c.preparado)) return;
+      var porc0 = velho.kcal / velhoP, frac = porc0 > 0 ? (Number(m.receita.kcal) || 0) / porc0 : 0; if (!(frac > 0)) return;
+      var nm = JSON.parse(JSON.stringify(m)), novoR = {}, porc1 = c.porcoes || 1;
+      K.forEach(function (k) { novoR[k] = Math.round((Number(c.total[k]) || 0) / porc1 * frac * 10) / 10; });
+      novoR.kcal = Math.round(novoR.kcal);
+      K.forEach(function (k) { var dif = novoR[k] - (Number(m.receita[k]) || 0); if (typeof nm[k] === 'number') nm[k] = Math.round((nm[k] + dif) * (k === 'kcal' ? 1 : 10)) / (k === 'kcal' ? 1 : 10); });
+      Object.assign(nm.receita, novoR);
+      (nm.itens || []).forEach(function (it) { if (it.nome === 'Receita: ' + (m.receita.nome || c.nome)) K.forEach(function (k) { if (k in novoR) it[k] = novoR[k]; }); });
+      nm.obs_receita = 'Atualizada com a preparação de ' + br(c.preparado) + '.';
+      Store.set('refeicoes', mid, nm); n++;
+    });
+    if (n) { try { renderFood(); } catch (e) {} salvoOk(n === 1 ? '1 refeição atualizada com a receita nova' : n + ' refeições atualizadas com a receita nova'); }
+  }
+  // Receita salva cujo cálculo não terminou (app fechado no meio): refaz sozinho ao abrir.
+  var recPendTent = {};
+  function recPendentes() {
+    var all = Store.all('receitas') || {};
+    Object.keys(all).forEach(function (id) { var r = all[id]; if (r && r.calc_pendente && !recBusy[id] && !recPendTent[id]) { recPendTent[id] = 1; calcRec(id); } });
+  }
   function calcRec(id) {
     var r = Store.get('receitas', id); if (!r) return;
     recBusy[id] = true; recMsg[id] = ''; renderRec();
@@ -8042,7 +8064,7 @@ window.MOVES = (function () {
       });
     }).then(function (x) {
       var c = Store.get('receitas', id); if (!c) return;
-      var t = x.total || {};
+      var t = x.total || {}, velho = c.total ? Object.assign({}, c.total) : null, velhoP = c.porcoes || 1;
       c.total = { kcal: Math.round(Number(t.kcal) || 0), proteina_g: Math.round(Number(t.proteina_g) || 0), gordura_g: Math.round(Number(t.gordura_g) || 0), carbo_g: Math.round(Number(t.carbo_g) || 0) };
       c.itens = Array.isArray(x.itens) ? x.itens.slice(0, 30) : [];
       c.observacao = String(x.observacao || '');
@@ -8051,7 +8073,10 @@ window.MOVES = (function () {
       if (typeof x.liquido === 'boolean') c.liquido = x.liquido;
       if (!c.porcoes) c.porcoes = Math.max(1, Math.round(Number(x.porcoes) || 1));
       if (!c.nome) c.nome = String(x.nome || 'Receita').slice(0, 80);
+      delete c.calc_pendente;
       Store.set('receitas', id, c);
+      // Refeições desta preparação (desde o dia em que ela foi feita) passam a usar os valores novos.
+      if (velho && velho.kcal > 0 && c.preparado) recAtualizaRefeicoes(id, c, velho, velhoP);
     }).catch(function (e) {
       recMsg[id] = e && e.message === 'indisponivel' ? ('O cálculo automático não está disponível aqui.' + window.semChave()) : 'Não consegui calcular agora. Toque em Recalcular.';
     }).then(function () { delete recBusy[id]; renderRec(); renderRecPick(); });
@@ -8209,6 +8234,7 @@ window.MOVES = (function () {
       var doc = Object.assign({}, old, { nome: n, ingredientes: i, preparo: pr, tags: f.tags.slice(), tempo_min: tm || null, porcoes: p || null, peso_g: g || null, criado: old.criado || new Date().toISOString() });
       if (f.novaPrep && old.total) { doc.versoes = (old.versoes || []).concat([recVersao(old)]).slice(-20); doc.preparado = Store.day(); mudou = true; }
       var fim = function () {
+        if (mudou || !doc.total) doc.calc_pendente = true;
         Store.set('receitas', id, doc);
         recForm = null; recAberta = id;
         salvoOk(f.id ? 'Receita atualizada' : 'Receita salva');
@@ -9140,6 +9166,7 @@ window.MOVES = (function () {
   Store.watch(function () {
     aplicaPerfil();
     // Primeiro acesso: perfil novo, sem configuração e sem nenhum registro ainda.
+    if (Store.loaded('receitas') && Store.loaded('refeicoes')) setTimeout(recPendentes, 3000);
     if (!assistenteVisto && Store.loaded('perfil') && Store.loaded('refeicoes')) { var pp = passoPendente(); assistenteVisto = true; if (pp >= 0 && !document.querySelector('.cfg-ov')) abreConfig(true, pp); }
     aliSemente(); medBadge();
     if (!stravaAuto && Object.keys(Store.all('strava')).length) { stravaAuto = true; syncStrava(true); }
