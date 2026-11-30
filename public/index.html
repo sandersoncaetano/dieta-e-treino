@@ -3102,6 +3102,10 @@ window.MOVES = (function () {
     var box = h('div', { class: 'cfg-box' }); ov.appendChild(box);
     document.body.appendChild(ov); document.body.style.overflow = 'hidden';
     var passo = 0, fichaNova = null, montarDepois = false;
+    // Rascunho do assistente: o que a pessoa já preencheu volta mesmo se ela sair no meio.
+    var rasc = wizard ? Store.get('perfil', 'assistente') : null;
+    if (rasc && rasc.c) { Object.assign(c, rasc.c); fichaNova = rasc.fichaNova || null; montarDepois = !!rasc.montarDepois; if (!passoIni) passoIni = rasc.passo || 0; }
+    function guardaRascunho() { if (!wizard) return; Store.set('perfil', 'assistente', { c: c, passo: passo, fichaNova: fichaNova, montarDepois: montarDepois, atualizado: new Date().toISOString() }); }
     function PASSOS() { return ['Sobre você', 'O que você pratica', 'Suas metas'].concat(c.modalidades.indexOf('academia') >= 0 ? ['Sua ficha'] : []).concat(['Conexões']); }
     function fecha() { ov.remove(); document.body.style.overflow = ''; cfgAberto = false; }
     function campo(id, rot, el) { el.id = id; return h('div', { class: 'cfg-campo' }, h('label', { for: id, text: rot }), el); }
@@ -3272,7 +3276,7 @@ window.MOVES = (function () {
     }
     var SEC = [secSobre, secPratica, secMetas, secCon];
     function secsWizard() { return [secSobre, secPratica, secMetas].concat(c.modalidades.indexOf('academia') >= 0 ? [secFicha] : []).concat([secCon]); }
-    function salvar() {
+    function salvar(parcial) {
       if (!c.nome || !c.nasc || !c.altura || !c.peso) { passo = 0; desenha(); toastCfg('Preencha nome, nascimento, altura e peso.'); return false; }
       if (!c.kcal || !c.kcal.util) { var m = metasSugeridas(c); c.kcal = m.kcal; c.prot = m.prot; }
       var piso = c.sexo === 'f' ? 1200 : 1500;
@@ -3291,6 +3295,8 @@ window.MOVES = (function () {
       if (!Store.all('peso') || !Object.keys(Store.all('peso')).length) Store.set('peso', Store.day(), { data: Store.day(), kg: Number(c.peso) });
       if (fichaNova) Store.set('perfil', 'ficha_academia', { treinos: fichaNova, origem: 'assistente', atualizado: new Date().toISOString() });
       aplicaPerfil(); try { renderFood(); } catch (e) {}
+      if (parcial) return true;
+      if (wizard) Store.del('perfil', 'assistente');
       fecha(); salvoOk(wizard ? 'Tudo pronto. Bom treino!' : 'Configurações salvas');
       if (wizard && montarDepois) setTimeout(function () { location.hash = 'academia'; abreFicha(); }, 600);
       else if (wizard && !(Store.get('perfil', 'config') || {}).tour_visto) setTimeout(function () { abreTour(); }, 900);
@@ -3318,13 +3324,18 @@ window.MOVES = (function () {
         if (wizard && passo === 0 && !c.objetivos.length) { toastCfg('Marque pelo menos um objetivo.'); return; }
       if (wizard && passo === 1 && !c.modalidades.length) { toastCfg('Marque pelo menos uma coisa que você pratica.'); return; }
         if (wizard && PASSOS()[passo] === 'Sua ficha' && !fichaNova && !montarDepois) { toastCfg('Escolha uma das 3 formas de montar a sua ficha.'); return; }
-        if (wizard && passo < ult) { passo++; desenha(); box.scrollTop = 0; return; }
+        if (wizard && passo < ult) {
+          passo++;
+          // Chegou nas Conexões (opcionais): o essencial já fica salvo de verdade.
+          if (passo === ult) { if (salvar(true)) Store.del('perfil', 'assistente'); } else guardaRascunho();
+          desenha(); box.scrollTop = 0; return;
+        }
         salvar();
       });
       ac.appendChild(ok); box.appendChild(ac);
       if (wizard) {
         var dep = h('button', { type: 'button', class: 'link', id: 'cf-depois', text: 'Continuar depois' });
-        dep.addEventListener('click', function () { fecha(); salvoOk('O assistente volta na próxima vez que você abrir o app'); });
+        dep.addEventListener('click', function () { guardaRascunho(); fecha(); salvoOk('Guardei o que você preencheu. O assistente continua de onde parou na próxima vez.'); });
         box.appendChild(dep);
       }
     }
@@ -3334,8 +3345,8 @@ window.MOVES = (function () {
   window.abreConfig = function () { abreConfig(false); };
   // O assistente volta a cada acesso até ter o perfil completo e, para quem faz academia, uma ficha própria.
   function passoPendente() {
-    var c = Store.get('perfil', 'config');
-    if (!c) return 0;
+    var c = Store.get('perfil', 'config'), r = Store.get('perfil', 'assistente');
+    if (!c) return r && r.passo ? r.passo : 0;
     if (c.legado) return -1;
     if (!c.nome || !c.nasc || !c.altura || !c.sexo) return 0;
     var fa = Store.get('perfil', 'ficha_academia');
