@@ -3076,7 +3076,7 @@ window.MOVES = (function () {
   /* Configurações do perfil e assistente de primeiro acesso */
   var cfgAberto = false;
   function idadeDe(nasc) { var h = Store.day(); return parseInt(h.slice(0, 4), 10) - parseInt(nasc.slice(0, 4), 10) - (h.slice(5) < nasc.slice(5) ? 1 : 0); }
-  var OBJETIVOS = [['emagrecer', 'Perder gordura'], ['massa', 'Ganhar massa muscular'], ['saude', 'Mais saúde e disposição'], ['manter', 'Manter o peso'], ['prova', 'Preparar uma prova']];
+  var OBJETIVOS = [['emagrecer', 'Perder gordura'], ['massa', 'Ganhar massa muscular'], ['saude', 'Mais saúde e disposição'], ['manter', 'Manter o peso'], ['prova', 'Preparar para uma prova']];
   function objetivosDe(c) { var o = Array.isArray(c.objetivos) && c.objetivos.length ? c.objetivos : [c.objetivo || 'emagrecer']; return o; }
   function objetivosTxt(c) { return objetivosDe(c).map(function (k) { var x = OBJETIVOS.filter(function (y) { return y[0] === k; })[0]; return x ? x[1].toLowerCase() : k; }).join(' e '); }
   function metasSugeridas(c) {
