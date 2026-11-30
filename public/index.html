@@ -782,6 +782,8 @@ input, textarea { padding: 10px 12px; }
 .fab-prev { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 12px; background: #ebf1f8; }
 #fab-ov textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .85rem; }
 #cf-excluir { justify-self: start; max-width: none; color: var(--warn); } #cf-exc-txt { width: 100%; box-sizing: border-box; min-height: 46px; font: inherit; }
+.ch-custo { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--surface); } .ch-custo ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.ch-link { justify-self: start; text-decoration: none; color: var(--fg); display: inline-flex; align-items: center; }
 #cf-ia { width: 100%; box-sizing: border-box; min-height: 46px; font: inherit; }
 .tour-box { min-height: 100%; align-content: start; }
 .tour-card { display: grid; gap: 12px; padding: 20px 4px 8px; }
@@ -3159,11 +3161,22 @@ window.MOVES = (function () {
       var st = h('span', { class: 'tip', id: 'cf-ia-st', text: 'Conferindo…' }), campo = h('input', { type: 'password', id: 'cf-ia', autocomplete: 'off', placeholder: 'sk-ant-…', 'aria-label': 'Chave de IA' });
       var sv = h('button', { type: 'button', class: 'howbtn', id: 'cf-ia-ok', text: 'Salvar chave' }), rm = h('button', { type: 'button', class: 'link', id: 'cf-ia-rm', text: 'Remover chave', hidden: '' }), msg = h('span', { class: 'tip', role: 'status' });
       var box = h('div', { class: 'cfg-con' }, h('b', { text: 'Chave de IA (Anthropic)' }),
-        h('span', { class: 'tip', text: 'A IA calcula refeições por texto e foto, monta fichas e faz as análises. Cada pessoa usa a própria chave e paga só o que usar. Sem chave, o app funciona com o cálculo próprio.' }),
+        h('span', { class: 'tip', text: 'Opcional. A IA calcula refeições por texto e foto, monta fichas e faz as análises da semana. Ela é do Claude, da empresa Anthropic, e cada pessoa usa a própria chave. A chave é como uma senha que libera o uso e cobra só o que você usar. Sem chave, o app funciona com o cálculo próprio.' }),
+        h('div', { class: 'ch-custo' }, h('b', { text: '💰 Quanto custa' }),
+          h('ul', {},
+            h('li', { text: 'Uso normal (2 a 4 refeições por dia com a IA, algumas fotos e a análise da semana): cerca de US$ 1 a 3 por mês, uns R$ 6 a 18.' }),
+            h('li', { text: 'Uso intenso (quase tudo com foto, fichas e análises todos os dias): cerca de US$ 4 a 8 por mês, uns R$ 25 a 50.' }),
+            h('li', { text: 'Você coloca um crédito antes (a partir de US$ 5) e ele vai sendo descontado. Sem crédito, a IA para e nada é cobrado a mais.' })),
+          h('span', { class: 'tip', text: 'Valores aproximados, pelo uso real do app. Em Conta › Uso da IA você acompanha o seu gasto; o cobrado de fato aparece no site da Anthropic.' })),
+        h('a', { class: 'howbtn ch-link', href: 'https://console.anthropic.com/settings/keys', target: '_blank', rel: 'noopener', text: '🔑 Criar minha chave na Anthropic ↗' }),
         st, campo, sv, msg, rm,
-        h('details', { class: 'mais' }, h('summary', { text: 'Como conseguir uma chave' }),
-          h('ol', { class: 'fi-passos' }, h('li', { text: 'Crie uma conta em console.anthropic.com.' }), h('li', { text: 'Em Billing, coloque um crédito.' }), h('li', { text: 'Em API Keys, crie uma chave e copie.' }), h('li', { text: 'Cole aqui e toque em Salvar chave.' })),
-          h('a', { class: 'yt', href: 'https://console.anthropic.com/settings/keys', target: '_blank', rel: 'noopener', text: 'Abrir o console da Anthropic' })),
+        h('details', { class: 'mais' }, h('summary', { text: 'Passo a passo para criar a chave' }),
+          h('ol', { class: 'fi-passos' },
+            h('li', { text: 'Toque em "Criar minha chave na Anthropic" (acima). Se não tiver conta, crie com o seu e-mail ou com a conta Google (é de graça).' }),
+            h('li', { text: 'No menu, abra Billing (cobrança), cadastre um cartão e compre crédito. US$ 5 dura alguns meses no uso normal.' }),
+            h('li', { text: 'Abra API Keys, toque em Create Key, dê um nome (por exemplo, Peleja) e copie a chave. Ela começa com sk-ant- e só aparece uma vez.' }),
+            h('li', { text: 'Volte aqui, cole no campo acima e toque em Salvar chave. O app testa antes de guardar.' })),
+          h('p', { class: 'tip', text: 'Dica: em Limits, dá para pôr um teto de gasto por mês, para nunca passar do que você quer.' })),
         h('p', { class: 'tip', text: 'A chave é guardada cifrada no servidor e não volta para o aparelho.' }));
       function mostra(s) {
         window.CHAVE_IA = s;
