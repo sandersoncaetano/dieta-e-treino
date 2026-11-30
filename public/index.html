@@ -774,6 +774,9 @@ input, textarea { padding: 10px 12px; }
 .cfg-aviso { margin: 0; color: var(--warn); font-weight: 600; min-height: 1em; }
 .fi-sug { justify-self: start; max-width: none; text-align: left; } .fi-ex textarea, .fi-ex > input { width: 100%; box-sizing: border-box; font: inherit; min-height: 44px; }
 #strava-ov { z-index: 9300; }
+.as-dias { display: flex; flex-wrap: wrap; gap: 6px; } .as-dias .dur { min-width: 46px; border: 1px solid var(--line, #c6d4e8); } .cfg-lbl { font-weight: 600; font-size: .95rem; }
+.as-prev { display: grid; gap: 10px; } .as-prev .sem-ex { padding-left: 0; } #cf-depois { justify-self: center; margin-top: 4px; }
+.sem-ex { margin: 4px 0 6px; display: grid; gap: 4px; list-style: none; } .sem-ex li { display: flex; justify-content: space-between; gap: 10px; } .sem-ex small { color: var(--muted); white-space: nowrap; }
 .tr-prog { margin: 18px 0 4px; font-size: 1.1rem; }
 .fab-bts { display: flex; flex-wrap: wrap; gap: 8px; } .fab-nome { display: grid; } .fab-nome small { color: var(--muted); }
 .fab-prev { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 12px; background: #ebf1f8; }
@@ -1164,7 +1167,7 @@ var Store = (function () {
       if (Object.keys(pend).length) { reaplica(); emit(); setTimeout(function () { flush(true); }, 300); }
       COLLS.forEach(function (c) {
         db.collection(c).onSnapshot(function (snap) {
-          var next = {};
+          var next = {}, primeira = !carregadas[c];
           fresh = true; carregadas[c] = 1;
           snap.docs.forEach(function (doc) { next[doc.id] = doc.data(); });
           Object.keys(timers).forEach(function (k) {
@@ -1174,7 +1177,7 @@ var Store = (function () {
           Object.keys(gone).forEach(function (k) { var p = k.split('/'); if (p[0] === c) delete next[p[1]]; });
           var same = JSON.stringify(next) === JSON.stringify(cache[c]);
           cache[c] = next;
-          if (!same) { emitSoon(); saveMirror(); }
+          if (!same || primeira) { emitSoon(); if (!same) saveMirror(); }
         }, function () {
           notice('Não consegui carregar seus registros. Feche e abra a página de novo.');
         });
@@ -2983,7 +2986,10 @@ window.MOVES = (function () {
   var PERFIL = JSON.parse(JSON.stringify(PERFIL0));
   function aplicaPerfil() {
     var c = Store.get('perfil', 'config') || {};
-    PERFIL = Object.assign(JSON.parse(JSON.stringify(PERFIL0)), c);
+    // Sem configuração, a pessoa é nova: nada do perfil do administrador (ficha, textos, metas de lombar).
+    var base = JSON.parse(JSON.stringify(PERFIL0));
+    if (!c.legado) { base.legado = false; base.nome = ''; base.cidade = ''; base.contexto_treino = ''; base.contexto_corrida = ''; base.modalidades = ['academia']; }
+    PERFIL = Object.assign(base, c);
     PERFIL.kcal = Object.assign({}, PERFIL0.kcal, c.kcal || {});
     PERFIL.prot = Object.assign({}, PERFIL0.prot, c.prot || {});
     BAL.nasc = PERFIL.nasc; BAL.altura = PERFIL.altura; BAL.atividade = PERFIL.atividade; BAL.pesoBase = PERFIL.pesoBase;
@@ -3009,7 +3015,7 @@ window.MOVES = (function () {
   var pilAplicada = 'null', tourTentado = false;
   function tourAuto() {
     var c = Store.get('perfil', 'config');
-    if (tourTentado || !c || c.legado || c.tour_visto || cfgAberto) return;
+    if (tourTentado || !c || c.legado || c.tour_visto || cfgAberto || passoPendente() >= 0) return;
     tourTentado = true; setTimeout(function () { if (!document.querySelector('.cfg-ov')) abreTour(); }, 1500);
   }
   // Modalidades → o que aparece. "cardio" (perfil antigo) vale corrida e bike.
@@ -3078,7 +3084,7 @@ window.MOVES = (function () {
     var base = Math.min(peso, Number(c.pesoMeta) || peso);
     return { kcal: { util: k, fds: k }, prot: { min: Math.round(base * 1.6 / 5) * 5, max: Math.round(base * 2.0 / 5) * 5 }, piso: piso, tdee: Math.round(tdee) };
   }
-  function abreConfig(wizard) {
+  function abreConfig(wizard, passoIni) {
     if (cfgAberto) return; cfgAberto = true;
     var c0 = Store.get('perfil', 'config') || {}, c = JSON.parse(JSON.stringify(Object.assign({}, wizard ? {} : PERFIL, c0)));
     if (!c.modalidades) c.modalidades = wizard ? [] : PERFIL.modalidades.slice();
@@ -3088,7 +3094,8 @@ window.MOVES = (function () {
     var ov = h('div', { class: 'cfg-ov', role: 'dialog', 'aria-label': wizard ? 'Primeiro acesso' : 'Configurações' });
     var box = h('div', { class: 'cfg-box' }); ov.appendChild(box);
     document.body.appendChild(ov); document.body.style.overflow = 'hidden';
-    var passo = 0, PASSOS = ['Sobre você', 'O que você pratica', 'Suas metas', 'Conexões'];
+    var passo = 0, fichaNova = null, montarDepois = false;
+    function PASSOS() { return ['Sobre você', 'O que você pratica', 'Suas metas'].concat(c.modalidades.indexOf('academia') >= 0 ? ['Sua ficha'] : []).concat(['Conexões']); }
     function fecha() { ov.remove(); document.body.style.overflow = ''; cfgAberto = false; }
     function campo(id, rot, el) { el.id = id; return h('div', { class: 'cfg-campo' }, h('label', { for: id, text: rot }), el); }
     function inp(tipo, val, extra) { var e = h('input', Object.assign({ type: tipo }, extra || {})); e.value = val == null ? '' : val; return e; }
@@ -3195,7 +3202,56 @@ window.MOVES = (function () {
       return h('section', { class: 'cfg-sec' }, h('h2', { text: 'Sua conta' }),
         h('a', { class: 'yt', href: '/termos.html', target: '_blank', rel: 'noopener', text: 'Termos de uso e privacidade' }), bt, area);
     }
+    function secFicha() {
+      var o = c.ficha_pref || { dias: [1, 3, 5], nivel: 'iniciante', local: 'academia' }; c.ficha_pref = o;
+      var sec = h('section', { class: 'cfg-sec' }, h('h2', { text: 'Sua ficha da academia' }),
+        h('p', { class: 'tip', text: 'Escolha como montar. Dá para mudar tudo depois em "Editar minha ficha".' }));
+      var prev = h('div', { class: 'as-prev' });
+      function mostraFicha(T) {
+        prev.textContent = '';
+        Object.keys(T).sort().forEach(function (k) {
+          var t = T[k], ul = h('ul', { class: 'sem-ex' });
+          t.ex.forEach(function (e) { ul.appendChild(h('li', {}, h('span', { text: e.name }), h('small', { text: e.sets + ' × ' + e.reps }))); });
+          prev.appendChild(h('div', { class: 'fi-ex' }, h('b', { text: 'Treino ' + k + ' · ' + t.name + (t.day != null ? ' · ' + DIAS_SEM[t.day] : '') }), ul));
+        });
+        prev.appendChild(h('p', { class: 'tip', text: '✓ Esta ficha será salva ao terminar. As cargas começam leves: ajuste no primeiro treino.' }));
+      }
+      // Opção 1: montar pelo objetivo (sem IA)
+      var dias = h('div', { class: 'as-dias', role: 'group', 'aria-label': 'Dias de treino' });
+      [1, 2, 3, 4, 5, 6, 0].forEach(function (d) {
+        var b = h('button', { type: 'button', class: 'dur', text: DIAS_SEM[d].slice(0, 3), 'aria-pressed': o.dias.indexOf(d) >= 0 ? 'true' : 'false' });
+        b.addEventListener('click', function () { var i = o.dias.indexOf(d); if (i >= 0) o.dias.splice(i, 1); else o.dias.push(d); b.setAttribute('aria-pressed', o.dias.indexOf(d) >= 0 ? 'true' : 'false'); });
+        dias.appendChild(b);
+      });
+      var nv = sel([['iniciante', 'Iniciante'], ['intermediario', 'Intermediário'], ['avancado', 'Avançado']], o.nivel); nv.addEventListener('change', function () { o.nivel = nv.value; });
+      var lc = sel([['academia', 'Na academia'], ['casa', 'Em casa (halteres e peso do corpo)']], o.local); lc.addEventListener('change', function () { o.local = lc.value; });
+      var gera = h('button', { type: 'button', class: 'go', id: 'as-gerar', text: 'Montar minha ficha' });
+      gera.addEventListener('click', function () {
+        if (o.dias.length < 2) { toastCfg('Escolha pelo menos 2 dias de treino.'); return; }
+        gera.disabled = true;
+        montaFichaObjetivo({ dias: o.dias.slice(), nivel: o.nivel, local: o.local, objetivo: c.objetivo, sexo: c.sexo }).then(function (T) { fichaNova = T; montarDepois = false; mostraFicha(T); toastCfg(''); })
+          .catch(function () { toastCfg('Não consegui montar agora. Tente de novo.'); }).then(function () { gera.disabled = false; });
+      });
+      sec.appendChild(h('div', { class: 'cfg-con' }, h('b', { text: '1. Montar pelo meu objetivo' }),
+        h('span', { class: 'tip', text: 'O app monta uma ficha para o seu objetivo (' + ({ emagrecer: 'emagrecer', massa: 'ganhar massa', manter: 'manter o peso', prova: 'preparar uma prova' })[c.objetivo || 'emagrecer'] + '), com exercícios que têm demonstração.' }),
+        h('span', { class: 'cfg-lbl', text: 'Em quais dias você vai treinar?' }), dias,
+        h('div', { class: 'cfg-2' }, campo('as-niv', 'Experiência', nv), campo('as-loc', 'Onde', lc)), gera));
+      // Opção 2: IA (se tiver chave)
+      var temIA = window.CHAVE_IA && (window.CHAVE_IA.tem || window.CHAVE_IA.usaServidor);
+      var ia = h('button', { type: 'button', class: 'howbtn', id: 'as-ia', text: '✨ Importar a minha ou criar com IA' });
+      ia.addEventListener('click', function () { fichaIA(function (novo) { var T = {}; novo.forEach(function (t, i) { T['ABCDEFG'[i]] = t; }); fichaNova = T; montarDepois = false; mostraFicha(T); }, 0); });
+      sec.appendChild(h('div', { class: 'cfg-con' }, h('b', { text: '2. Já tenho uma ficha / quero a IA' }),
+        h('span', { class: 'tip', text: temIA ? 'Mande foto, PDF ou texto da sua ficha, ou peça para a IA criar uma.' : 'Precisa da chave de IA (próximo passo, Conexões). Você pode voltar aqui depois.' }), temIA ? ia : null));
+      // Opção 3: editor
+      var ed = h('button', { type: 'button', class: 'howbtn', id: 'as-editor', text: 'Vou montar eu mesmo' });
+      ed.addEventListener('click', function () { montarDepois = true; fichaNova = null; prev.textContent = ''; prev.appendChild(h('p', { class: 'tip', text: '✓ Ao terminar, o editor da ficha abre para você montar os treinos com a busca de exercícios.' })); });
+      sec.appendChild(h('div', { class: 'cfg-con' }, h('b', { text: '3. Montar no editor' }), h('span', { class: 'tip', text: 'Você escolhe cada exercício na busca, com demonstração.' }), ed));
+      sec.appendChild(prev);
+      var fa = Store.get('perfil', 'ficha_academia'); if (!fichaNova && fa && fa.treinos && fa.origem !== 'inicial') { fichaNova = fa.treinos; mostraFicha(fa.treinos); }
+      return sec;
+    }
     var SEC = [secSobre, secPratica, secMetas, secCon];
+    function secsWizard() { return [secSobre, secPratica, secMetas].concat(c.modalidades.indexOf('academia') >= 0 ? [secFicha] : []).concat([secCon]); }
     function salvar() {
       if (!c.nome || !c.nasc || !c.altura || !c.peso) { passo = 0; desenha(); toastCfg('Preencha nome, nascimento, altura e peso.'); return false; }
       if (!c.kcal || !c.kcal.util) { var m = metasSugeridas(c); c.kcal = m.kcal; c.prot = m.prot; }
@@ -3213,10 +3269,11 @@ window.MOVES = (function () {
       delete novo.peso;
       Store.set('perfil', 'config', novo);
       if (!Store.all('peso') || !Object.keys(Store.all('peso')).length) Store.set('peso', Store.day(), { data: Store.day(), kg: Number(c.peso) });
-      if (!novo.legado && (c.modalidades || []).indexOf('academia') >= 0 && !Store.get('perfil', 'ficha_academia')) Store.set('perfil', 'ficha_academia', { treinos: FICHA_INICIAL, origem: 'inicial' });
+      if (fichaNova) Store.set('perfil', 'ficha_academia', { treinos: fichaNova, origem: 'assistente', atualizado: new Date().toISOString() });
       aplicaPerfil(); try { renderFood(); } catch (e) {}
       fecha(); salvoOk(wizard ? 'Tudo pronto. Bom treino!' : 'Configurações salvas');
-      if (wizard) setTimeout(function () { abreTour(); }, 900);
+      if (wizard && montarDepois) setTimeout(function () { location.hash = 'academia'; abreFicha(); }, 600);
+      else if (wizard && !(Store.get('perfil', 'config') || {}).tour_visto) setTimeout(function () { abreTour(); }, 900);
       return true;
     }
     function toastCfg(t) { var p = box.querySelector('.cfg-aviso'); if (p) p.textContent = t; }
@@ -3226,24 +3283,102 @@ window.MOVES = (function () {
       if (!wizard) { var x = h('button', { type: 'button', class: 'cfg-x', 'aria-label': 'Fechar', text: '✕' }); x.addEventListener('click', fecha); top.appendChild(x); }
       box.appendChild(top);
       if (wizard) {
-        box.appendChild(h('p', { class: 'tip', text: 'Passo ' + (passo + 1) + ' de 4 · ' + PASSOS[passo] }));
-        var bar = h('div', { class: 'track' }), bi = h('i', {}); bi.style.width = ((passo + 1) / 4 * 100) + '%'; bar.appendChild(bi); box.appendChild(bar);
-        box.appendChild(SEC[passo]());
+        var PS = PASSOS(), SW = secsWizard(); if (passo >= PS.length) passo = PS.length - 1;
+        box.appendChild(h('p', { class: 'tip', text: 'Passo ' + (passo + 1) + ' de ' + PS.length + ' · ' + PS[passo] }));
+        var bar = h('div', { class: 'track' }), bi = h('i', {}); bi.style.width = ((passo + 1) / PS.length * 100) + '%'; bar.appendChild(bi); box.appendChild(bar);
+        box.appendChild(SW[passo]());
       } else { SEC.forEach(function (f) { box.appendChild(f()); }); box.appendChild(secConta()); }
       box.appendChild(h('p', { class: 'cfg-aviso', role: 'status' }));
       var ac = h('div', { class: 'cfg-acoes' });
       if (wizard && passo > 0) { var vt = h('button', { type: 'button', class: 'howbtn', text: 'Voltar' }); vt.addEventListener('click', function () { passo--; desenha(); }); ac.appendChild(vt); }
-      var ok = h('button', { type: 'button', class: 'go', id: 'cf-ok', text: wizard ? (passo < 3 ? 'Continuar' : 'Começar') : 'Salvar' });
+      var ult = wizard ? PASSOS().length - 1 : 0;
+      var ok = h('button', { type: 'button', class: 'go', id: 'cf-ok', text: wizard ? (passo < ult ? 'Continuar' : 'Começar') : 'Salvar' });
       ok.addEventListener('click', function () {
         if (wizard && passo === 0 && (!c.nome || !c.nasc || !c.altura || !c.peso)) { toastCfg('Preencha nome, nascimento, altura e peso para continuar.'); return; }
-        if (wizard && passo < 3) { passo++; desenha(); box.scrollTop = 0; return; }
+        if (wizard && passo === 1 && !c.modalidades.length) { toastCfg('Marque pelo menos uma coisa que você pratica.'); return; }
+        if (wizard && PASSOS()[passo] === 'Sua ficha' && !fichaNova && !montarDepois) { toastCfg('Escolha uma das 3 formas de montar a sua ficha.'); return; }
+        if (wizard && passo < ult) { passo++; desenha(); box.scrollTop = 0; return; }
         salvar();
       });
       ac.appendChild(ok); box.appendChild(ac);
+      if (wizard) {
+        var dep = h('button', { type: 'button', class: 'link', id: 'cf-depois', text: 'Continuar depois' });
+        dep.addEventListener('click', function () { fecha(); salvoOk('O assistente volta na próxima vez que você abrir o app'); });
+        box.appendChild(dep);
+      }
     }
+    if (passoIni) passo = passoIni;
     desenha();
   }
   window.abreConfig = function () { abreConfig(false); };
+  // O assistente volta a cada acesso até ter o perfil completo e, para quem faz academia, uma ficha própria.
+  function passoPendente() {
+    var c = Store.get('perfil', 'config');
+    if (!c) return 0;
+    if (c.legado) return -1;
+    if (!c.nome || !c.nasc || !c.altura || !c.sexo) return 0;
+    var fa = Store.get('perfil', 'ficha_academia');
+    if ((c.modalidades || []).indexOf('academia') >= 0 && !(fa && fa.treinos && Object.keys(fa.treinos).length && fa.origem !== 'inicial')) return 3;
+    return -1;
+  }
+  /* Ficha montada pelo objetivo, sem IA: divisão pelos dias, séries e repetições pelo objetivo e pela experiência. */
+  var AS_APP = {
+    supino_deitado: 20, supino_inclinado: 6, voador: 15, crucifixo_baixa: 5, triceps_corda: 10, triceps_testa: 10, pulley: 20, remada_baixa: 20, remada_maquina: 10,
+    crucifixo_inverso: 10, rosca_w: 8, rosca_martelo: 4, leg_press: 20, extensora: 15, hack: 10, flexora: 15, leg_press_alto: 20, abdutora: 20, adutora: 20,
+    panturrilha: 20, desenvolvimento: 4, elevacao_lateral: 2, encolhimento: 6
+  };
+  var AS_TPL = {
+    academia: {
+      fb: [['Corpo todo A', ['leg_press', 'supino_deitado', 'pulley', 'elevacao_lateral', 'rosca_w', 'triceps_corda', 'panturrilha']],
+        ['Corpo todo B', ['flexora', 'extensora', 'supino_inclinado', 'remada_baixa', 'desenvolvimento', 'abdutora']],
+        ['Corpo todo C', ['leg_press', 'adutora', 'voador', 'remada_maquina', 'rosca_martelo', 'triceps_testa']]],
+      ul: [['Superiores A', ['supino_deitado', 'pulley', 'desenvolvimento', 'remada_baixa', 'rosca_w', 'triceps_corda']],
+        ['Inferiores A', ['leg_press', 'flexora', 'extensora', 'abdutora', 'panturrilha']],
+        ['Superiores B', ['supino_inclinado', 'remada_maquina', 'elevacao_lateral', 'voador', 'rosca_martelo', 'triceps_testa']],
+        ['Inferiores B', ['hack', 'leg_press_alto', 'flexora', 'adutora', 'panturrilha']]],
+      ab: [['Peito e tríceps', ['supino_deitado', 'supino_inclinado', 'voador', 'triceps_corda', 'triceps_testa']],
+        ['Costas e bíceps', ['pulley', 'remada_baixa', 'remada_maquina', 'rosca_w', 'rosca_martelo']],
+        ['Pernas', ['leg_press', 'hack', 'extensora', 'flexora', 'panturrilha']],
+        ['Ombros e trapézio', ['desenvolvimento', 'elevacao_lateral', 'crucifixo_inverso', 'encolhimento']],
+        ['Posterior e glúteos', ['flexora', 'leg_press_alto', 'abdutora', 'adutora', 'panturrilha']],
+        ['Corpo todo', ['leg_press', 'supino_deitado', 'pulley', 'desenvolvimento', 'abdutora']]]
+    },
+    casa: {
+      fb: [['Corpo todo A', ['fe_bodyweight_squat', 'fe_incline_push-up', 'fe_bent_over_two-dumbbell_row', 'fe_dumbbell_shoulder_press', 'fe_butt_lift_bridge', 'fe_plank']],
+        ['Corpo todo B', ['fe_dumbbell_lunges', 'fe_pushups', 'fe_one-arm_dumbbell_row', 'fe_side_lateral_raise', 'fe_stiff-legged_dumbbell_deadlift', 'fe_dead_bug']],
+        ['Corpo todo C', ['fe_goblet_squat', 'fe_bench_dips', 'fe_dumbbell_bicep_curl', 'fe_superman', 'fe_standing_calf_raises', 'fe_mountain_climbers']]]
+    }
+  };
+  function montaFichaObjetivo(o) {
+    var n = o.dias.length, dias = o.dias.slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); });
+    var tpl = o.local === 'casa' ? AS_TPL.casa.fb : n <= 3 ? AS_TPL.academia.fb : n === 4 ? AS_TPL.academia.ul : AS_TPL.academia.ab;
+    var massa = o.objetivo === 'massa', sets = massa ? 4 : 3, reps = massa ? '8 a 12' : o.nivel === 'iniciante' ? '12' : '12 a 15';
+    if (o.nivel === 'iniciante') sets = 3;
+    var precisaCat = o.local === 'casa';
+    return (precisaCat ? catalogo() : Promise.resolve(null)).then(function (cat) {
+      var porId = {}; if (cat) cat.ex.forEach(function (x) { porId[x.id] = x; });
+      var app = {}; [TREINOS0, FICHA_INICIAL].forEach(function (t) { Object.keys(t).forEach(function (k) { t[k].ex.forEach(function (e) { if (!app[e.id]) app[e.id] = e; }); }); });
+      var T = {};
+      dias.slice(0, 7).forEach(function (d, i) {
+        var t = tpl[i % tpl.length], letra = 'ABCDEFG'[i];
+        var ex = t[1].map(function (id, j) {
+          var e;
+          if (porId[id]) { var x = porId[id]; e = { id: id, name: x.n, cat: id, img: x.img }; if (x.eq === 'halteres') { e.unit = 'por halter'; e.step = 2; } }
+          else if (app[id]) { var a = app[id]; e = { id: id, name: a.name }; if (a.unit) e.unit = a.unit; if (a.step) e.step = a.step; if (a.tip) e.tip = a.tip; }
+          else return null;
+          var tempo = /plank|dead_bug|mountain/.test(id);
+          e.sets = sets + (o.nivel === 'avancado' && j < 2 ? 1 : 0);
+          e.reps = tempo ? '30 a 40 s' : id === 'panturrilha' || id === 'fe_standing_calf_raises' || id === 'abdutora' || id === 'adutora' ? '15' : reps;
+          e.r = repsAlvo(e.reps);
+          e.kg = porId[id] ? (e.unit ? 2 : 0) : (AS_APP[id] != null ? AS_APP[id] : 10);
+          if (!e.tip) e.tip = 'Comece leve: ajuste a carga até as últimas repetições ficarem difíceis, sem perder a postura.';
+          return e;
+        }).filter(Boolean);
+        T[letra] = { name: n > tpl.length && i >= tpl.length ? t[0] + ' (de novo)' : t[0], day: d, ex: ex };
+      });
+      return T;
+    });
+  }
 
   /* Catálogo de exercícios (Free Exercise DB, domínio público) e editor da ficha */
   var CAT = null, catP = null;
@@ -8944,12 +9079,12 @@ window.MOVES = (function () {
       window.Fig.prep(); window.Fig.alert(true);
     });
   })();
-  var firstData = true, lastImgs = '', retomou = false;
+  var firstData = true, lastImgs = '', retomou = false, assistenteVisto = false;
   var stravaAuto = false;
   Store.watch(function () {
     aplicaPerfil();
     // Primeiro acesso: perfil novo, sem configuração e sem nenhum registro ainda.
-    if (Store.loaded('perfil') && Store.loaded('refeicoes') && !Store.get('perfil', 'config') && !Object.keys(Store.all('refeicoes') || {}).length && !Object.keys(Store.all('treinos') || {}).length) abreConfig(true);
+    if (!assistenteVisto && Store.loaded('perfil') && Store.loaded('refeicoes')) { var pp = passoPendente(); assistenteVisto = true; if (pp >= 0 && !document.querySelector('.cfg-ov')) abreConfig(true, pp); }
     aliSemente(); medBadge();
     if (!stravaAuto && Object.keys(Store.all('strava')).length) { stravaAuto = true; syncStrava(true); }
     if (firstData && !$('gym').contains(document.activeElement)) { firstData = false; pickDefault(); }

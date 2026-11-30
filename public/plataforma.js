@@ -59,6 +59,7 @@
         '<input id="pl-email" type="email" required autocomplete="email" style="font:inherit;padding:12px;border-radius:10px;border:2px solid var(--line,#c6d4e8)">' +
         '<label for="pl-senha">Senha (se tiver)</label>' +
         '<input id="pl-senha" type="password" autocomplete="current-password" style="font:inherit;padding:12px;border-radius:10px;border:2px solid var(--line,#c6d4e8)">' +
+        '<label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:.95rem"><input type="checkbox" class="pl-ver" style="width:20px;height:20px"> Mostrar senha</label>' +
         '<button type="button" id="pl-entrar" style="font:inherit;font-weight:700;padding:12px;border-radius:10px;border:0;background:var(--accent,#1a5fd0);color:#fff">Entrar com senha</button>' +
         '<button type="submit" style="font:inherit;font-weight:700;padding:12px;border-radius:10px;border:2px solid var(--accent,#1a5fd0);background:transparent;color:inherit">Receber link de acesso por e-mail</button>' +
         '<p id="pl-msg" aria-live="polite" style="margin:0"></p>' +
@@ -111,6 +112,7 @@
         '<label for="pa-email">Seu e-mail</label><input id="pa-email" type="email" required autocomplete="email" style="' + EST_IN + '">' +
         '<label for="pa-senha">Crie uma senha (mínimo 8 caracteres)</label><input id="pa-senha" type="password" required minlength="8" autocomplete="new-password" style="' + EST_IN + '">' +
         '<label for="pa-senha2">Repita a senha</label><input id="pa-senha2" type="password" required minlength="8" autocomplete="new-password" style="' + EST_IN + '">' +
+        '<label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:.95rem"><input type="checkbox" class="pl-ver" style="width:20px;height:20px"> Mostrar senha</label>' +
         '<label style="display:flex;gap:10px;align-items:flex-start;font-weight:400"><input id="pa-termos" type="checkbox" required style="width:22px;height:22px;flex:none;margin-top:2px"><span>Li e aceito os <a href="/termos.html" target="_blank" rel="noopener">termos de uso e privacidade</a>.</span></label>' +
         '<button type="submit" style="' + EST_BT + '">Criar meu acesso</button>' +
         '<p id="pa-msg" aria-live="polite" style="margin:0"></p>';
@@ -257,6 +259,7 @@
       '<h2 style="margin:0;font-size:1.4rem">Trocar senha</h2>' +
       '<label for="ts-1">Nova senha (mínimo 8 caracteres)</label><input id="ts-1" type="password" required minlength="8" autocomplete="new-password" style="' + EST_IN + '">' +
       '<label for="ts-2">Repita a nova senha</label><input id="ts-2" type="password" required minlength="8" autocomplete="new-password" style="' + EST_IN + '">' +
+      '<label style="display:flex;gap:8px;align-items:center;font-weight:400;font-size:.95rem"><input type="checkbox" class="pl-ver" style="width:20px;height:20px"> Mostrar senha</label>' +
       '<button type="submit" style="' + EST_BT + '">Salvar senha</button>' +
       '<button type="button" id="ts-x" style="font:inherit;font-weight:700;border:0;background:none;color:var(--accent,#1a5fd0);padding:8px">Cancelar</button>' +
       '<p id="ts-msg" aria-live="polite" style="margin:0"></p></form>';
@@ -655,6 +658,12 @@
     if (!iaP) iaP = api('/api/chave', { acao: 'status' }).then(function (st) { window.CHAVE_IA = st; return st.tem || st.usaServidor ? criaSample() : null; }).catch(function () { return criaSample(); });
     return iaP;
   }
+  // "Mostrar senha": alterna os campos de senha do mesmo formulário.
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.classList || !t.classList.contains('pl-ver')) return;
+    var f = t.closest('form') || t.closest('div') || document;
+    f.querySelectorAll('input[type=password], input[data-senha]').forEach(function (i) { i.setAttribute('data-senha', '1'); i.type = t.checked ? 'text' : 'password'; });
+  });
   window.Plataforma = { api: api, recarregaIA: function () { iaP = null; }, sair: function () { return cliente().then(function (sb) { return sb.auth.signOut(); }); } };
   window.claude = {
     use: function (nome) {
