@@ -774,6 +774,7 @@ input, textarea { padding: 10px 12px; }
 .cfg-aviso { margin: 0; color: var(--warn); font-weight: 600; min-height: 1em; }
 .fi-sug { justify-self: start; max-width: none; text-align: left; } .fi-ex textarea, .fi-ex > input { width: 100%; box-sizing: border-box; font: inherit; min-height: 44px; }
 #strava-ov { z-index: 9300; }
+.ri-box { display: grid; gap: 8px; } .ri-row { display: grid; grid-template-columns: 108px 1fr 40px; gap: 6px; align-items: center; } .ri-row input { min-height: 44px; font: inherit; width: 100%; box-sizing: border-box; } .ri-aviso { color: var(--amber, #f2b84b); margin: 0; } .ri-aviso:empty { display: none; } #rec-ing-cola { width: 100%; box-sizing: border-box; font: inherit; }
 .rec-rap { display: flex; flex-wrap: wrap; gap: 8px; } .rec-chip { min-height: 40px; padding: 6px 12px; text-align: left; } .rec-chip[aria-pressed=true] { background: var(--accent); color: #0b1a12; }
 .rec-step { display: flex; gap: 6px; align-items: center; } .rec-step input { width: 90px; text-align: center; }
 .rec-pick { display: grid; gap: 10px; margin: 4px 0 8px; }
@@ -7998,7 +7999,7 @@ window.MOVES = (function () {
     var top = rs.slice().sort(function (a, b) { return pontos(b) - pontos(a); }).slice(0, 6);
     function escolhe(id) {
       var rr = id && Store.get('receitas', id);
-      foodRec = !id ? { id: '', qtd: 1, un: 'porcao' } : rr && recPorPeso(rr) ? { id: id, qtd: recGramas[id] || 200, un: 'g' } : { id: id, qtd: 1, un: 'porcao' };
+      foodRec = { id: id || '', qtd: 1, un: 'porcao' };
       renderRecPick(); $('food-msg').textContent = '';
     }
     var rap = h('div', { class: 'rec-rap', role: 'group', 'aria-label': 'Receitas rápidas' });
@@ -8025,9 +8026,9 @@ window.MOVES = (function () {
       var uns = [['porcao', 'Porções']].concat(recPeso(r) ? [['g', recUn(r) === 'ml' ? 'Mililitros' : 'Gramas']] : []);
       var ch = chips('food-rec-un', uns, foodRec.un, function (v) {
         if (!v) { $('food-rec-un-' + foodRec.un).setAttribute('aria-pressed', 'true'); return; }
-        foodRec.un = v; foodRec.qtd = v === 'g' ? 200 : 1; q.value = foodRec.qtd; atual();
+        foodRec.un = v; foodRec.qtd = v === 'g' ? '' : 1; q.value = foodRec.qtd; q.placeholder = v === 'g' ? (recUn(r) === 'ml' ? 'Ex.: 300' : 'Ex.: 180') : ''; atual(); if (v === 'g') setTimeout(function () { q.focus(); }, 50);
       });
-      function passo(d) { var st = foodRec.un === 'g' ? 25 : 0.5, v = Math.max(st, Math.round(((num(q.value) || 0) + d * st) * 100) / 100); q.value = v; foodRec.qtd = v; if (foodRec.un === 'g') recGramas[foodRec.id] = v; atual(); }
+      function passo(d) { var st = foodRec.un === 'g' ? 10 : 0.5, v = Math.max(st, Math.round(((num(q.value) || 0) + d * st) * 100) / 100); q.value = v; foodRec.qtd = v; atual(); }
       var me = h('button', { type: 'button', class: 'fi-ico', 'aria-label': 'Menos', text: '−' }); me.addEventListener('click', function () { passo(-1); });
       var ma = h('button', { type: 'button', class: 'fi-ico', 'aria-label': 'Mais', text: '+' }); ma.addEventListener('click', function () { passo(1); });
       if (r.calc_pendente || recBusy[foodRec.id]) wrap.appendChild(h('p', { class: 'tip', text: '⏳ Esta receita está sendo recalculada. A refeição usa os valores novos quando o cálculo terminar.' }));
@@ -8200,17 +8201,63 @@ window.MOVES = (function () {
     location.hash = 'refeicoes';
     setTimeout(function () { renderRecPick(); var f = $('food-form'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); salvoOk('Escolha o tipo da refeição e salve'); }, 200);
   }
+  /* Ingredientes em lista: um por linha, com quantidade e nome; tirar, trocar e somar sem reescrever o texto. */
+  var REC_UN = /^\s*((?:\d+(?:[.,]\d+)?|\d+\s*\/\s*\d+|meia|meio|uma?|duas?|tr[eê]s)\s*(?:kg|g|gr|gramas?|ml|l|litros?|un|unidades?|colher(?:es)?(?:\s+de\s+(?:sopa|ch[aá]|sobremesa))?|x[ií]caras?|fatias?|latas?|scoops?|pitadas?|dentes?|ma[cç]os?|copos?|potes?|pacotes?|envelopes?|fil[eé]s?|peda[cç]os?)?\.?)\s*(?:de\s+)?(.*)$/i;
+  function recLinhas(txt) {
+    var t = String(txt || '').trim(); if (!t) return [];
+    var ls = t.indexOf('\n') >= 0 ? t.split(/\n+/) : t.split(/,(?!\d)(?![^()]*\))|;/);
+    return ls.map(function (l) { return l.replace(/^[\s•\-*·]+/, '').replace(/[.;]+\s*$/, '').trim(); }).filter(Boolean).map(function (l) {
+      var m = l.match(REC_UN); return m && m[2] ? { q: m[1].trim().replace(/colher(?:es)?\s+de\s+/i, 'col. ').replace(/x[ií]caras?/i, 'xíc.'), n: m[2].trim() } : { q: '', n: l };
+    });
+  }
+  function recTexto(ls) { return ls.filter(function (x) { return (x.n || '').trim(); }).map(function (x) { return ((x.q || '').trim() ? x.q.trim() + ' ' : '') + x.n.trim(); }).join('\n'); }
+  function recIngEditor(f) {
+    f.linhas = f.linhas || recLinhas(f.ingredientes);
+    if (!f.linhas.length) f.linhas.push({ q: '', n: '' });
+    var box = h('div', { class: 'ri-box' });
+    function sync() { f.ingredientes = recTexto(f.linhas); aviso(); }
+    var av = h('p', { class: 'tip ri-aviso', role: 'status' });
+    function aviso() {
+      var vis = {}, dup = [];
+      f.linhas.forEach(function (x) { var k = normTxt(x.n || '').replace(/\b(light|diet|zero|integral|cozid[oa]s?|crus?|cru[ae]s?)\b/g, '').trim(); if (!k) return; if (vis[k]) dup.push(x.n.trim()); vis[k] = 1; });
+      av.textContent = dup.length ? '⚠ Aparece mais de uma vez: ' + dup.join(', ') + '. Se for o mesmo ingrediente, deixe uma linha só.' : '';
+    }
+    function desenha(foco) {
+      box.textContent = '';
+      f.linhas.forEach(function (x, i) {
+        var q = h('input', { type: 'text', class: 'ri-q', placeholder: 'Qtd.', 'aria-label': 'Quantidade do ingrediente ' + (i + 1), maxlength: '24' }); q.value = x.q || '';
+        var n = h('input', { type: 'text', class: 'ri-n', placeholder: i === 0 ? 'Ex.: ovo cozido' : 'Ingrediente', 'aria-label': 'Ingrediente ' + (i + 1), maxlength: '80' }); n.value = x.n || '';
+        q.addEventListener('input', function () { x.q = q.value; sync(); });
+        n.addEventListener('input', function () { x.n = n.value; sync(); });
+        n.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); f.linhas.splice(i + 1, 0, { q: '', n: '' }); desenha(i + 1); } });
+        var rm = h('button', { type: 'button', class: 'fi-ico', 'aria-label': 'Tirar ' + (x.n || 'ingrediente'), text: '✕' });
+        rm.addEventListener('click', function () { f.linhas.splice(i, 1); if (!f.linhas.length) f.linhas.push({ q: '', n: '' }); sync(); desenha(); });
+        box.appendChild(h('div', { class: 'ri-row' }, q, n, rm));
+        if (foco === i) setTimeout(function () { q.focus(); }, 30);
+      });
+      var add = h('button', { type: 'button', class: 'howbtn', id: 'rec-ing-add', text: '+ Ingrediente' });
+      add.addEventListener('click', function () { f.linhas.push({ q: '', n: '' }); desenha(f.linhas.length - 1); });
+      var cola = h('details', { class: 'mais' }, h('summary', { text: 'Colar uma receita pronta' }));
+      var ta = h('textarea', { id: 'rec-ing-cola', rows: '4', placeholder: 'Cole a lista (de outro app ou do ChatGPT). Cada linha vira um ingrediente.' });
+      var vai = h('button', { type: 'button', class: 'howbtn', text: 'Separar em ingredientes' });
+      vai.addEventListener('click', function () { var ls = recLinhas(ta.value); if (!ls.length) return; f.linhas = f.linhas.filter(function (x) { return (x.n || '').trim(); }).concat(ls); sync(); desenha(); });
+      cola.appendChild(ta); cola.appendChild(vai);
+      box.appendChild(h('div', { class: 'ri-acoes' }, add)); box.appendChild(av); box.appendChild(cola);
+      aviso();
+    }
+    desenha();
+    return box;
+  }
   function recFormBox() {
     var f = recForm;
     var nome = h('input', { id: 'rec-nome', type: 'text', placeholder: 'Ex.: Frango com legumes (ou deixe que eu sugiro)' });
-    var ing = h('textarea', { id: 'rec-ing', rows: '5', placeholder: 'Ex.: 1 kg de peito de frango, 300 g de abobrinha, 200 g de cenoura, 2 colheres de sopa de azeite, cebola, alho e sal' });
+    var ing = recIngEditor(f);
     var prep = h('textarea', { id: 'rec-prep', rows: '4', placeholder: 'Um passo por linha. Ex.:\nTempere o frango\nRefogue a cebola no azeite\nJunte os legumes e cozinhe 10 min' });
     var por = h('input', { id: 'rec-por', type: 'number', inputmode: 'numeric', min: '1', step: '1', placeholder: 'Pelo texto' });
     var pes = h('input', { id: 'rec-peso', type: 'number', inputmode: 'numeric', min: '0', step: 'any', placeholder: 'Opcional' });
     var tmp = h('input', { id: 'rec-tempo', type: 'number', inputmode: 'numeric', min: '0', step: '1', placeholder: 'Opcional' });
-    nome.value = f.nome || ''; ing.value = f.ingredientes || ''; prep.value = f.preparo || ''; por.value = f.porcoes || ''; pes.value = f.peso_g || ''; tmp.value = f.tempo_min || '';
+    nome.value = f.nome || ''; prep.value = f.preparo || ''; por.value = f.porcoes || ''; pes.value = f.peso_g || ''; tmp.value = f.tempo_min || '';
     nome.addEventListener('input', function () { f.nome = nome.value; });
-    ing.addEventListener('input', function () { f.ingredientes = ing.value; });
     prep.addEventListener('input', function () { f.preparo = prep.value; });
     por.addEventListener('input', function () { f.porcoes = por.value; });
     pes.addEventListener('input', function () { f.peso_g = pes.value; });
@@ -8284,7 +8331,7 @@ window.MOVES = (function () {
       h('h3', { text: f.novaPrep ? 'Nova preparação' : f.id ? 'Editar receita' : 'Nova receita' }),
       f.novaPrep ? h('p', { class: 'tip', text: 'Ajuste o que mudou desta vez e informe o peso pronto. A versão anterior fica guardada no histórico, e as refeições já registradas não mudam.' }) : null,
       h('div', { class: 'field' }, h('label', { for: 'rec-nome', text: 'Nome do prato' }), nome),
-      h('div', { class: 'field' }, h('label', { for: 'rec-ing', text: 'Ingredientes com quantidades' }), ing),
+      h('div', { class: 'field' }, h('span', { class: 'cfg-lbl', text: 'Ingredientes' }), ing),
       h('p', { class: 'tip', text: 'Pode colar a receita inteira, de outro app ou do ChatGPT. Se deixar nome ou porções em branco, eles saem do texto. Para ditar, use o microfone do teclado.' }),
       h('div', { class: 'field' }, h('label', { for: 'rec-prep', text: 'Modo de preparo (opcional)' }), prep),
       h('div', { class: 'field' }, h('span', { text: 'Categorias' }), tg),
