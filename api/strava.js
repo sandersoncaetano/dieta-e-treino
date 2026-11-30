@@ -119,7 +119,7 @@ async function detalhe(uid, token, args) {
       alt: reduz(s('altitude'), N)?.map(r1), w: reduz(s('watts'), N), cad: reduz(s('cadence'), N)
     },
     // Tiros de um treino intervalado, achados na série completa de velocidade.
-    blocos: blocos(s('time'), s('distance'), s('velocity_smooth'), s('heartrate')),
+    blocos: blocos(s('time'), s('distance'), s('velocity_smooth'), s('heartrate'), args.dica && typeof args.dica === 'object' ? { n: Number(args.dica.n) || 0, m: Number(args.dica.m) || 0 } : null),
     // Tempo em cada zona: calculado com a série completa de FC e tempo, não a reduzida.
     zonas_fc: (() => {
       // Sem permissão de perfil, usa as zonas padrão do Strava para FC máxima de 180.
@@ -139,16 +139,38 @@ async function detalhe(uid, token, args) {
 
 // Divide a corrida em trechos rápidos (tiros) e lentos (recuperação) pela velocidade.
 // Só devolve quando parece intervalado: 3 ou mais tiros de 30 s a 8 min separados por trechos lentos.
-function blocos(t, d, v, hr) {
+function blocos(t, d, v, hr, dica) {
   if (!t || !d || !v || v.length < 60) return null;
+  const r0 = blocosPor(t, d, v, hr, null);
+  if (r0 || !dica || !(dica.n >= 2)) return r0;
+  // Dia de intervalado no plano: com trote na recuperação (pouca diferença de ritmo), procura o corte
+  // que separa o número de tiros pedido, com a distância parecida com a do plano.
+  const ord = v.filter((x) => x > 0.3).sort((a, b) => a - b);
+  if (ord.length < 60) return null;
+  const lo = ord[Math.floor((ord.length - 1) * 0.15)], hi = ord[Math.floor((ord.length - 1) * 0.9)];
+  if (hi - lo < 0.25) return null;
+  let melhor = null;
+  for (let f = 0.8; f >= 0.2; f -= 0.05) {
+    const r = blocosPor(t, d, v, hr, lo + f * (hi - lo), 20);
+    if (!r) continue;
+    const n = r.tiros.length, mm = r.tiros.map((x) => x.m).sort((a, b) => a - b)[Math.floor(n / 2)];
+    const okDist = !dica.m || Math.abs(mm - dica.m) <= dica.m * 0.35;
+    const nota = Math.abs(n - dica.n) * 2 + (okDist ? 0 : 3);
+    if (!melhor || nota < melhor.nota) melhor = { nota, r };
+    if (nota === 0) break;
+  }
+  return melhor && melhor.nota <= 2 ? Object.assign(melhor.r, { pelo_plano: true }) : null;
+}
+
+function blocosPor(t, d, v, hr, limFixo, janela) {
   const ord = v.filter((x) => x > 0.3).sort((a, b) => a - b);
   if (ord.length < 60) return null;
   const q = (p) => ord[Math.floor((ord.length - 1) * p)];
   const lento = q(0.15), rapido = q(0.9);
-  if (rapido - lento < 0.8) return null;
-  const lim = lento + 0.6 * (rapido - lento);
-  // Média móvel de 15 s para não picotar.
-  const sm = v.map((_, i) => { let s = 0, n = 0; for (let j = i; j >= 0 && t[i] - t[j] <= 15; j--) { s += v[j]; n++; } return s / n; });
+  if (limFixo == null && rapido - lento < 0.8) return null;
+  const lim = limFixo != null ? limFixo : lento + 0.6 * (rapido - lento), jan = janela || 15;
+  // Média móvel para não picotar.
+  const sm = v.map((_, i) => { let s = 0, n = 0; for (let j = i; j >= 0 && t[i] - t[j] <= jan; j--) { s += v[j]; n++; } return s / n; });
   const segs = []; let ini = null;
   for (let i = 0; i < sm.length; i++) {
     const r = sm[i] >= lim;
@@ -160,7 +182,7 @@ function blocos(t, d, v, hr) {
   // Uma pausa curta no meio do tiro (bem menor que a recuperação típica) não divide o tiro em dois.
   const gaps = []; for (let i = 1; i < junt.length; i++) gaps.push(t[junt[i][0]] - t[junt[i - 1][1]]);
   if (gaps.length >= 3) { const g = gaps.slice().sort((a, b) => a - b)[Math.floor(gaps.length / 2)]; junt = juntar(junt, Math.min(60, g * 0.5)); }
-  const tiros = junt.filter((sg) => { const dur = t[sg[1]] - t[sg[0]]; return dur >= 30 && dur <= 480; }).map((sg) => {
+  const tiros = junt.filter((sg) => { const dur = t[sg[1]] - t[sg[0]]; return dur >= 30 && dur <= 600; }).map((sg) => {
     const dur = t[sg[1]] - t[sg[0]], dist = d[sg[1]] - d[sg[0]];
     let fm = 0, fs = 0, fn = 0; if (hr) for (let i = sg[0]; i <= sg[1]; i++) { if (hr[i] > fm) fm = hr[i]; fs += hr[i]; fn++; }
     return { ini: t[sg[0]], seg: dur, m: Math.round(dist), pace: dist > 0 ? Math.round(dur / (dist / 1000)) : null, fcmax: fm || null, fc: fn ? Math.round(fs / fn) : null };

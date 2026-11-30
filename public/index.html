@@ -6181,7 +6181,11 @@ window.MOVES = (function () {
     dBusy[id] = true; dErro[id] = '';
     Store.mcp().then(function (mcp) {
       if (!mcp) throw { code: 'sem_mcp' };
-      return mcp.callTool('Strava', 'get_activity_detail', { activity_id: String(id) }, { cache: false });
+      // Dia de intervalado no plano: manda quantos tiros e de quantos metros, para separar mesmo com trote na recuperação.
+      var sa0 = Store.get('strava', id), dica = null;
+      try { var ss = sa0 && trSessaoDe(sa0.data), tx = ss ? (ss.titulo || '') + ' ' + (ss.descricao || '') : '', mt = tx.match(/(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(km|m)\b/i);
+        if (mt) dica = { n: Number(mt[1]), m: Math.round(Number(mt[2].replace(',', '.')) * (mt[3].toLowerCase() === 'km' ? 1000 : 1)) }; } catch (e) {}
+      return mcp.callTool('Strava', 'get_activity_detail', dica ? { activity_id: String(id), dica: dica } : { activity_id: String(id) }, { cache: false });
     }).then(function (r) {
       var p = r && r.payload; if (!p) throw new Error('vazio');
       p._lido = Date.now(); dDet[id] = p; guardaDet();
