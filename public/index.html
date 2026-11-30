@@ -443,7 +443,7 @@ table.fech-tab th:first-child { white-space: nowrap; }
 .mini-stats b { font: 800 1.15rem var(--display); font-variant-numeric: tabular-nums; }
 .mini-stats span { color: var(--muted); font-size: .82rem; }
 select { font: inherit; color: var(--fg); background: var(--bg); border: 2px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0; height: 46px; }
-.rec-pick { display: grid; gap: 8px; background: var(--mat); border-radius: 10px; padding: 10px 12px; }
+.rec-calc { display: block; color: var(--amber, #f2b84b); } .rec-pick { display: grid; gap: 8px; background: var(--mat); border-radius: 10px; padding: 10px 12px; }
 .rec-qty { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .rec-item { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 8px; }
 .rec-head { display: flex; gap: 8px; align-items: center; }
@@ -774,6 +774,9 @@ input, textarea { padding: 10px 12px; }
 .cfg-aviso { margin: 0; color: var(--warn); font-weight: 600; min-height: 1em; }
 .fi-sug { justify-self: start; max-width: none; text-align: left; } .fi-ex textarea, .fi-ex > input { width: 100%; box-sizing: border-box; font: inherit; min-height: 44px; }
 #strava-ov { z-index: 9300; }
+.rec-rap { display: flex; flex-wrap: wrap; gap: 8px; } .rec-chip { min-height: 40px; padding: 6px 12px; text-align: left; } .rec-chip[aria-pressed=true] { background: var(--accent); color: #0b1a12; }
+.rec-step { display: flex; gap: 6px; align-items: center; } .rec-step input { width: 90px; text-align: center; }
+.rec-pick { display: grid; gap: 10px; margin: 4px 0 8px; }
 .as-dias { display: flex; flex-wrap: wrap; gap: 6px; } .as-dias .dur { min-width: 46px; border: 1px solid var(--line, #c6d4e8); } .cfg-lbl { font-weight: 600; font-size: .95rem; }
 .as-prev { display: grid; gap: 10px; } .as-prev .sem-ex { padding-left: 0; } #cf-depois { justify-self: center; margin-top: 4px; }
 .sem-ex { margin: 4px 0 6px; display: grid; gap: 4px; list-style: none; } .sem-ex li { display: flex; justify-content: space-between; gap: 10px; } .sem-ex small { color: var(--muted); white-space: nowrap; }
@@ -917,12 +920,12 @@ input, textarea { padding: 10px 12px; }
       <h2>Nova refeição</h2>
       <div id="food-tipo"></div>
       <div id="food-freq" hidden></div>
+      <div id="food-rec"></div>
       <div class="field"><label for="food-relato">O que você comeu</label><textarea id="food-relato" rows="3" placeholder="Ex.: 85 g de arroz, 78 g de feijão e 95 g de lombo"></textarea></div>
       <div class="field field-obs"><label for="food-obs">Observação <span class="tip">(opcional)</span></label><input id="food-obs" maxlength="160" placeholder="Ex.: não comi a gordura, sem balança, peso do prato 450 g"></div>
       <div id="food-sug" class="freq-list sug" hidden></div>
       <div id="food-pre" class="food-pre" aria-live="polite" hidden></div>
       <p class="tip">Para ditar, toque no campo e use o microfone do teclado.</p>
-      <div id="food-rec"></div>
       <div class="photo-row">
         <div class="pick-wrap"><button type="button" class="howbtn" tabindex="-1">Tirar foto</button><input type="file" accept="image/*" capture="environment" id="food-cam" class="file" aria-label="Tirar foto da refeição com a câmera"></div>
         <div class="pick-wrap"><button type="button" class="howbtn" tabindex="-1">Da galeria</button><input type="file" accept="image/*" id="food-file" class="file" aria-label="Escolher foto da refeição na galeria"></div>
@@ -7989,12 +7992,26 @@ window.MOVES = (function () {
     box.textContent = '';
     var rs = recLista().filter(function (r) { return r.v.total; });
     if (!rs.length) { box.appendChild(h('p', { class: 'tip' }, document.createTextNode('Pratos que você repete? '), h('a', { href: '#receitas', class: 'link', text: 'Cadastre como receita' }), document.createTextNode(' e o cálculo fica pronto.'))); return; }
+    // Receitas rápidas: favoritas e mais usadas, primeiro as do tipo de refeição escolhido.
+    var TAG = { cafe: 'cafe', almoco: 'almoco', jantar: 'almoco', lanche: 'lanche', sobremesa: 'sobremesa' }, tg = foodTipo && TAG[foodTipo];
+    function pontos(r) { var u = recUsos(r.id); return (r.v.fav ? 1000 : 0) + (tg && (r.v.tags || []).indexOf(tg) >= 0 ? 500 : 0) + u.n * 10 + (u.ult ? Number(u.ult.replace(/-/g, '')) / 1e8 : 0); }
+    var top = rs.slice().sort(function (a, b) { return pontos(b) - pontos(a); }).slice(0, 6);
+    function escolhe(id) {
+      var rr = id && Store.get('receitas', id);
+      foodRec = !id ? { id: '', qtd: 1, un: 'porcao' } : rr && recPorPeso(rr) ? { id: id, qtd: recGramas[id] || 200, un: 'g' } : { id: id, qtd: 1, un: 'porcao' };
+      renderRecPick(); $('food-msg').textContent = '';
+    }
+    var rap = h('div', { class: 'rec-rap', role: 'group', 'aria-label': 'Receitas rápidas' });
+    top.forEach(function (r) {
+      var b = h('button', { type: 'button', class: 'chip-mini rec-chip', 'aria-pressed': String(r.id === foodRec.id), text: (r.v.fav ? '★ ' : '') + r.v.nome });
+      b.addEventListener('click', function () { escolhe(r.id === foodRec.id ? '' : r.id); });
+      rap.appendChild(b);
+    });
     var sel = h('select', { id: 'food-rec-sel', 'aria-label': 'Usar uma receita salva' });
-    sel.appendChild(h('option', { value: '', text: 'Nenhuma receita' }));
+    sel.appendChild(h('option', { value: '', text: rs.length > top.length ? 'Outra receita…' : 'Nenhuma receita' }));
     rs.forEach(function (r) { var o = h('option', { value: r.id, text: r.v.nome }); if (r.id === foodRec.id) o.selected = true; sel.appendChild(o); });
-    sel.addEventListener('change', function () { var rr = sel.value && Store.get('receitas', sel.value); foodRec = rr && recPorPeso(rr) ? { id: sel.value, qtd: 200, un: 'g' } : { id: sel.value, qtd: 1, un: 'porcao' }; renderRecPick(); $('food-msg').textContent = ''; });
-    var wrap = h('div', { class: 'rec-pick' }, h('label', { for: 'food-rec-sel', text: 'Usar receita salva (opcional)' }), sel);
-    wrap.appendChild(h('a', { href: '#receitas', class: 'link', text: 'Cadastrar ou editar receitas' }));
+    sel.addEventListener('change', function () { escolhe(sel.value); });
+    var wrap = h('div', { class: 'rec-pick' }, h('span', { class: 'cfg-lbl', text: '🍲 Comeu uma receita sua? Toque nela' }), rap, rs.length > top.length || foodRec.id ? sel : null);
     var r = foodRec.id && Store.get('receitas', foodRec.id);
     if (r) {
       var q = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', id: 'food-rec-qtd' });
@@ -8010,9 +8027,13 @@ window.MOVES = (function () {
         if (!v) { $('food-rec-un-' + foodRec.un).setAttribute('aria-pressed', 'true'); return; }
         foodRec.un = v; foodRec.qtd = v === 'g' ? 200 : 1; q.value = foodRec.qtd; atual();
       });
-      wrap.appendChild(h('div', { class: 'rec-qty' }, h('div', { class: 'field' }, h('label', { for: 'food-rec-qtd', text: 'Quantidade' }), q), ch));
+      function passo(d) { var st = foodRec.un === 'g' ? 25 : 0.5, v = Math.max(st, Math.round(((num(q.value) || 0) + d * st) * 100) / 100); q.value = v; foodRec.qtd = v; if (foodRec.un === 'g') recGramas[foodRec.id] = v; atual(); }
+      var me = h('button', { type: 'button', class: 'fi-ico', 'aria-label': 'Menos', text: '−' }); me.addEventListener('click', function () { passo(-1); });
+      var ma = h('button', { type: 'button', class: 'fi-ico', 'aria-label': 'Mais', text: '+' }); ma.addEventListener('click', function () { passo(1); });
+      if (r.calc_pendente || recBusy[foodRec.id]) wrap.appendChild(h('p', { class: 'tip', text: '⏳ Esta receita está sendo recalculada. A refeição usa os valores novos quando o cálculo terminar.' }));
+      wrap.appendChild(h('div', { class: 'rec-qty' }, h('div', { class: 'field' }, h('label', { for: 'food-rec-qtd', text: 'Quantidade' }), h('div', { class: 'rec-step' }, me, q, ma)), ch));
       wrap.appendChild(res);
-      wrap.appendChild(h('p', { class: 'tip', text: 'Se comeu mais alguma coisa, escreva no campo acima. A receita entra com os valores salvos.' }));
+      wrap.appendChild(h('p', { class: 'tip', text: 'Comeu mais alguma coisa junto? Escreva abaixo. Se foi só a receita, é só salvar.' }));
       atual();
     }
     box.appendChild(wrap);
@@ -8049,7 +8070,11 @@ window.MOVES = (function () {
   var recPendTent = {};
   function recPendentes() {
     var all = Store.all('receitas') || {};
-    Object.keys(all).forEach(function (id) { var r = all[id]; if (r && r.calc_pendente && !recBusy[id] && !recPendTent[id]) { recPendTent[id] = 1; calcRec(id); } });
+    Object.keys(all).forEach(function (id) {
+      var r = all[id]; if (!r || !r.calc_pendente || recBusy[id] || recPendTent[id]) return;
+      if (r.calculado && typeof r.calc_pendente === 'string' && r.calculado >= r.calc_pendente) { var c = Store.get('receitas', id); delete c.calc_pendente; Store.set('receitas', id, c); return; }
+      recPendTent[id] = 1; calcRec(id);
+    });
   }
   function calcRec(id) {
     var r = Store.get('receitas', id); if (!r) return;
@@ -8064,6 +8089,8 @@ window.MOVES = (function () {
       });
     }).then(function (x) {
       var c = Store.get('receitas', id); if (!c) return;
+      // A receita mudou enquanto a IA calculava: este resultado é de um texto antigo e fica de fora.
+      if ((c.ingredientes || '') !== (r.ingredientes || '') || (c.porcoes || null) !== (r.porcoes || null) || (c.peso_g || null) !== (r.peso_g || null)) return;
       var t = x.total || {}, velho = c.total ? Object.assign({}, c.total) : null, velhoP = c.porcoes || 1;
       c.total = { kcal: Math.round(Number(t.kcal) || 0), proteina_g: Math.round(Number(t.proteina_g) || 0), gordura_g: Math.round(Number(t.gordura_g) || 0), carbo_g: Math.round(Number(t.carbo_g) || 0) };
       c.itens = Array.isArray(x.itens) ? x.itens.slice(0, 30) : [];
@@ -8169,7 +8196,7 @@ window.MOVES = (function () {
   // Leva a receita para o registro de refeições, já escolhida e com as porções.
   var recGramas = {};
   function recRegistrar(id, porc, un) {
-    foodRec = { id: id, qtd: porc, un: un || 'porcao' };
+    foodRec = { id: id, qtd: porc, un: un || 'porcao' }; if (un === 'g') recGramas[id] = porc;
     location.hash = 'refeicoes';
     setTimeout(function () { renderRecPick(); var f = $('food-form'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); salvoOk('Escolha o tipo da refeição e salve'); }, 200);
   }
@@ -8234,7 +8261,7 @@ window.MOVES = (function () {
       var doc = Object.assign({}, old, { nome: n, ingredientes: i, preparo: pr, tags: f.tags.slice(), tempo_min: tm || null, porcoes: p || null, peso_g: g || null, criado: old.criado || new Date().toISOString() });
       if (f.novaPrep && old.total) { doc.versoes = (old.versoes || []).concat([recVersao(old)]).slice(-20); doc.preparado = Store.day(); mudou = true; }
       var fim = function () {
-        if (mudou || !doc.total) doc.calc_pendente = true;
+        if (mudou || !doc.total) doc.calc_pendente = new Date().toISOString();
         Store.set('receitas', id, doc);
         recForm = null; recAberta = id;
         salvoOk(f.id ? 'Receita atualizada' : 'Receita salva');
@@ -8414,6 +8441,7 @@ window.MOVES = (function () {
         v.foto ? h('img', { src: v.foto, alt: '' }) : h('span', { class: 'rec-sem', 'aria-hidden': 'true', text: '🍲' }),
         h('span', { class: 'rec-info' }, h('b', { text: v.nome || 'Receita nova' }),
           h('span', { text: recBusy[r.id] ? 'Calculando...' : t ? (recPorPeso(v) ? nInt(t.kcal * 100 / recPeso(v).g) + ' kcal · ' + fmtN(t.proteina_g * 100 / recPeso(v).g, 1) + ' g prot. por 100 ' + recUn(v) + (recPeso(v).est ? ' (estimado)' : '') : nInt(r.p1.kcal) + ' kcal · ' + nInt(r.p1.proteina_g) + ' g prot. por porção') : (recMsg[r.id] || 'Ainda sem cálculo') }),
+          (v.calc_pendente || recBusy[r.id]) ? h('small', { class: 'rec-calc', text: '⏳ Calculando os valores…' }) : recMsg[r.id] ? h('small', { class: 'rec-calc erro', text: '⚠ ' + recMsg[r.id] }) : null,
           h('small', { text: [v.tempo_min ? v.tempo_min + ' min' : '', r.u.n ? 'usada ' + r.u.n + (r.u.n === 1 ? ' vez' : ' vezes') + (r.u.ult ? ', última em ' + br(r.u.ult).slice(0, 5) : '') : 'ainda não usada', t && r.p1.kcal && r.p1.proteina_g * 4 / r.p1.kcal >= .3 ? 'proteína alta' : ''].filter(Boolean).join(' · ') })));
       topo.addEventListener('click', function () { recAberta = aberta ? null : r.id; renderRec(); });
       it.appendChild(h('div', { class: 'rec-head' }, topo, fav));
@@ -8445,7 +8473,7 @@ window.MOVES = (function () {
       box.appendChild(chips('food-t', FOOD_TIPOS, null, function (v) {
         if (!v) { $('food-t-' + foodTipo).setAttribute('aria-pressed', 'true'); return; }
         foodTipo = v; $('food-msg').textContent = '';
-        freqChips();
+        freqChips(); renderRecPick();
       }));
       freqChips();
     }
