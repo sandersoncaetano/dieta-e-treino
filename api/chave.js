@@ -29,8 +29,8 @@ export default rota(async (req, res) => {
   // App do Strava da própria pessoa (cada um libera o seu no Strava).
   if (b.acao === 'strava_status') {
     const [a] = await banco('strava_apps?select=client_id&user_id=eq.' + u.id);
-    const [t] = await banco('strava_tokens?select=user_id&user_id=eq.' + u.id);
-    return responde(res, 200, { app: a ? a.client_id : '', conectado: !!t, padrao: !a && u.admin });
+    const [t] = await banco('strava_tokens?select=user_id,escopo&user_id=eq.' + u.id);
+    return responde(res, 200, { app: a ? a.client_id : '', conectado: !!t, escreve: !!(t && /activity:write/.test(t.escopo || '')), padrao: !a && u.admin });
   }
   if (b.acao === 'strava_salvar') {
     const id = String(b.client_id || '').trim(), seg = String(b.client_secret || '').trim();

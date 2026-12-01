@@ -3970,10 +3970,31 @@ window.MOVES = (function () {
         var b = h('button', { type: 'button', class: 'go', id: 'st-conectar', text: s.conectado ? 'Reconectar' : 'Conectar agora' }), m = h('p', { class: 'cfg-aviso', role: 'status' });
         b.addEventListener('click', function () { conecta(b, m); });
         var ac = h('div', { class: 'cfg-acoes' }, b); corpo.appendChild(ac); corpo.appendChild(m);
+        if (s.conectado) corpo.appendChild(ocultaBox(s));
         var tr = h('button', { type: 'button', class: 'link', id: 'st-trocar', text: s.app ? 'Trocar ou remover meu app do Strava' : 'Usar o meu próprio app do Strava' });
         tr.addEventListener('click', function () { guia(s); if (s.app) corpo.appendChild(rmBt()); });
         corpo.appendChild(tr);
       } else guia(s);
+    }
+    /* Modalidades que o Peleja tira do feed dos seguidores (continuam no perfil e no app). */
+    function ocultaBox(s) {
+      var TIPOS = [['Pilates', 'Pilates'], ['Yoga', 'Yoga'], ['WeightTraining', 'Musculação'], ['Walk', 'Caminhada']];
+      var c = Store.get('perfil', 'config') || {}, sel = Array.isArray(c.strava_ocultar) ? c.strava_ocultar.slice() : [];
+      var av = h('p', { class: 'cfg-aviso', role: 'status' });
+      function aviso() { av.textContent = sel.length && !s.escreve ? 'Falta uma permissão: toque em Reconectar acima e, no Strava, deixe marcada a opção de editar atividades.' : sel.length ? 'Pronto. As próximas atividades dessas modalidades saem do feed na próxima atualização do Strava.' : ''; }
+      var box = h('div', { class: 'durs', role: 'group', 'aria-label': 'Ocultar do feed do Strava' });
+      TIPOS.forEach(function (t) {
+        var b = h('button', { type: 'button', class: 'dur', id: 'st-oc-' + t[0], 'aria-pressed': sel.indexOf(t[0]) >= 0 ? 'true' : 'false', text: t[1] });
+        b.addEventListener('click', function () {
+          var i = sel.indexOf(t[0]); if (i >= 0) sel.splice(i, 1); else sel.push(t[0]);
+          b.setAttribute('aria-pressed', i >= 0 ? 'false' : 'true');
+          var cc = Store.get('perfil', 'config') || {}; cc.strava_ocultar = sel.slice(); Store.set('perfil', 'config', cc); aplicaPerfil(); aviso();
+        });
+        box.appendChild(b);
+      });
+      aviso();
+      return h('section', { class: 'cfg-sec' }, h('h2', { text: 'Ocultar do feed dos seguidores' }),
+        h('p', { class: 'tip', text: 'As modalidades marcadas deixam de aparecer no feed de quem te segue no Strava. Elas continuam no seu perfil do Strava e aqui no Peleja. Para escondê-las de vez, mude a atividade para "Somente você" no próprio Strava.' }), box, av);
     }
     function rmBt() {
       var rm = h('button', { type: 'button', class: 'link', id: 'st-rm', text: 'Remover meu app e desconectar' });
@@ -4539,9 +4560,11 @@ window.MOVES = (function () {
     Store.mcp().then(function (mcp) {
       if (!mcp) throw { code: 'sem_mcp' };
       mcpRef = mcp;
-      return mcp.callTool('Strava', 'list_activities', { range_start: Store.day(ini) + 'T00:00:00', first: 100, ordering: 'StartDateLocalDesc' }, { cache: false });
+      var args = { range_start: Store.day(ini) + 'T00:00:00', first: 100, ordering: 'StartDateLocalDesc' };
+      if (Array.isArray(PERFIL.strava_ocultar) && PERFIL.strava_ocultar.length) args.ocultar_feed = PERFIL.strava_ocultar;
+      return mcp.callTool('Strava', 'list_activities', args, { cache: false });
     }).then(function (r) {
-      var lista = r && r.payload && r.payload.activities;
+      var lista = r && r.payload && r.payload.activities, feed = r && r.payload && r.payload.feed;
       if (!Array.isArray(lista)) throw { code: 'formato' };
       var n = 0, vistos = {};
       lista.forEach(function (a) {
@@ -4599,7 +4622,9 @@ window.MOVES = (function () {
         stravaMsg = lista.length + ' atividades lidas do Strava' + (n ? ', ' + n + ' novas ou alteradas.' : '. Nada novo.') +
           (comp ? ' Calorias preenchidas em ' + comp + (comp === 1 ? ' registro.' : ' registros.') : '') +
           (nfc + cfc ? ' Frequência cardíaca lida em ' + (nfc + cfc) + (nfc + cfc === 1 ? ' atividade.' : ' atividades.') : '') +
-          (tmp ? ' Tempo do relógio aplicado em ' + tmp + (tmp === 1 ? ' treino.' : ' treinos.') : '');
+          (tmp ? ' Tempo do relógio aplicado em ' + tmp + (tmp === 1 ? ' treino.' : ' treinos.') : '') +
+          (feed && feed.ocultas ? ' ' + feed.ocultas + (feed.ocultas === 1 ? ' atividade ocultada' : ' atividades ocultadas') + ' do feed do Strava.' : '') +
+          (feed && feed.sem_escrita ? ' Para ocultar do feed, reconecte o Strava em Conta › Conexões e permita editar atividades.' : '');
         if (tmp) { renderGym(); if (typeof syncLombarClose === 'function') syncLombarClose(); }
       });
     }).catch(function (e) {

@@ -33,6 +33,27 @@ async function strava(token, caminho) {
   return r.json();
 }
 
+// Marca "ocultar do feed" (hide_from_home) nas modalidades escolhidas. A API não deixa tornar privada,
+// só tirar do feed dos seguidores; a atividade continua no perfil.
+async function ocultaFeed(uid, token, lista, tipos, kcal) {
+  const alvo = lista.filter((a) => tipos.includes(a.sport_type || a.type) && !a.hide_from_home && kcal[idDe(a)] !== undefined);
+  if (!alvo.length) return { ocultas: 0 };
+  const ids = alvo.map(idDe);
+  const feitas = await banco('strava_cache?select=activity_id&oculta=is.true&user_id=eq.' + uid + '&activity_id=in.(' + ids.join(',') + ')');
+  const ja = new Set(feitas.map((c) => c.activity_id));
+  let ocultas = 0, semEscrita = false;
+  for (const a of alvo.filter((x) => !ja.has(idDe(x))).slice(0, 10)) {
+    const r = await fetch('https://www.strava.com/api/v3/activities/' + idDe(a), {
+      method: 'PUT', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ hide_from_home: true })
+    });
+    if (r.status === 401 || r.status === 403) { semEscrita = true; break; }
+    if (!r.ok) continue;
+    ocultas++;
+    await banco('strava_cache', { method: 'POST', body: JSON.stringify({ user_id: uid, activity_id: idDe(a), calorias: kcal[idDe(a)] || 0, oculta: true }) });
+  }
+  return { ocultas, sem_escrita: semEscrita };
+}
+
 async function guardaCalorias(uid, linhas) {
   if (!linhas.length) return;
   await banco('strava_cache', { method: 'POST', body: JSON.stringify(linhas.map((l) => ({ user_id: uid, activity_id: idDe(l), calorias: Math.round(l.calories || 0) }))) });
@@ -50,7 +71,10 @@ async function listar(uid, token, args) {
   const novos = det.filter(Boolean);
   novos.forEach((d) => { kcal[idDe(d)] = Math.round(d.calories || 0); });
   await guardaCalorias(uid, novos);
+  const tipos = Array.isArray(args.ocultar_feed) ? args.ocultar_feed.map(String).slice(0, 10) : [];
+  const feed = tipos.length ? await ocultaFeed(uid, token, lista, tipos, kcal).catch(() => ({ ocultas: 0 })) : null;
   return {
+    feed,
     activities: lista.map((a) => ({
       id: idDe(a),
       name: a.name,

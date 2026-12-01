@@ -10,8 +10,9 @@ export default rota(async (req, res) => {
     client_id: app.id,
     response_type: 'code',
     redirect_uri: base + '/api/strava-retorno',
-    approval_prompt: 'auto',
-    scope: 'read,activity:read_all,profile:read_all',
+    approval_prompt: 'force',
+    // activity:write só serve para marcar "ocultar do feed" nas modalidades que a pessoa escolher (ex.: pilates).
+    scope: 'read,activity:read_all,activity:write,profile:read_all',
     state: assina(u.id)
   });
   responde(res, 200, { url: 'https://www.strava.com/oauth/authorize?' + q });
