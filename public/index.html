@@ -4314,11 +4314,14 @@ window.MOVES = (function () {
      mais o custo dos passos fora dos treinos (0,5 kcal por kg por km, passo de 0,75 m).
      Sem passos, 25% da TMB, como antes. */
   /* Meta de proteína pela massa magra medida na balança: 2,3 a 2,6 g por kg de massa magra
-     (faixa usada para quem treina em déficit). Sem balança, 160 a 180 g. */
+     (faixa usada para quem treina em déficit). Sem balança, 160 a 180 g. A meta do perfil nunca é rebaixada pela balança. */
   function protMeta(d) {
     var c = compAte(d || Store.day(), 'massa_magra_kg');
     if (!c) return { min: PERFIL.prot.min, max: PERFIL.prot.max, mm: null };
-    return { min: Math.round(c.massa_magra_kg * 2.3 / 5) * 5, max: Math.round(c.massa_magra_kg * 2.6 / 5) * 5, mm: c.massa_magra_kg };
+    /* A meta do perfil é o piso: a massa magra da bioimpedância oscila com a hidratação e, se cair,
+       não pode baixar a proteína justo quando o músculo precisa de mais proteção. */
+    var mn = Math.max(PERFIL.prot.min, Math.round(c.massa_magra_kg * 2.3 / 5) * 5);
+    return { min: mn, max: Math.max(mn + 10, PERFIL.prot.max, Math.round(c.massa_magra_kg * 2.6 / 5) * 5), mm: c.massa_magra_kg };
   }
   // Metas de gordura e carboidrato (g), a partir da meta de calorias e da proteína do dia.
   // Gordura: no mínimo cerca de 0,5 g por kg (hormônios) e no máximo 30% das calorias.
