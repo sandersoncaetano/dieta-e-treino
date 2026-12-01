@@ -444,7 +444,7 @@ table.fech-tab th:first-child { white-space: nowrap; }
 .mini-stats span { color: var(--muted); font-size: .82rem; }
 select { font: inherit; color: var(--fg); background: var(--bg); border: 2px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0; height: 46px; }
 .rec-calc { display: block; color: var(--amber, #f2b84b); } .rec-pick { display: grid; gap: 8px; background: var(--mat); border-radius: 10px; padding: 10px 12px; }
-.rec-qty { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.rec-qty { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; } .rec-qty > .field { margin: 0; flex: none; } .rec-qty > .durs { flex: none; }
 .rec-item { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 8px; }
 .rec-head { display: flex; gap: 8px; align-items: center; }
 .rec-topo { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: center; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
@@ -776,7 +776,7 @@ input, textarea { padding: 10px 12px; }
 #strava-ov { z-index: 9300; }
 .ri-box { display: grid; gap: 8px; } .ri-row { display: grid; grid-template-columns: 108px 1fr 40px; gap: 6px; align-items: center; } .ri-row input { min-height: 44px; font: inherit; width: 100%; box-sizing: border-box; } .ri-aviso { color: var(--amber, #f2b84b); margin: 0; } .ri-aviso:empty { display: none; } #rec-ing-cola { width: 100%; box-sizing: border-box; font: inherit; }
 .rec-rap { display: flex; flex-wrap: wrap; gap: 8px; } .rec-chip { min-height: 40px; padding: 6px 12px; text-align: left; } .rec-chip[aria-pressed=true] { background: var(--accent); color: #0b1a12; }
-.rec-step { display: flex; gap: 6px; align-items: center; } .rec-step input { width: 90px; text-align: center; }
+.rec-step { display: flex; gap: 6px; align-items: center; } .rec-step input { width: 96px; min-width: 96px; text-align: center; font-size: 1.15rem; } .rec-step button { flex: none; }
 .rec-pick { display: grid; gap: 10px; margin: 4px 0 8px; }
 .as-dias { display: flex; flex-wrap: wrap; gap: 6px; } .as-dias .dur { min-width: 46px; border: 1px solid var(--line, #c6d4e8); } .cfg-lbl { font-weight: 600; font-size: .95rem; }
 .as-prev { display: grid; gap: 10px; } .as-prev .sem-ex { padding-left: 0; } #cf-depois { justify-self: center; margin-top: 4px; }
