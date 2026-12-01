@@ -349,6 +349,7 @@ input[type="date"] { height: 46px; }
 .tr-sem summary span { font-weight: 400; color: var(--muted); font-size: .88rem; }
 .tr-ses { display: grid; grid-template-columns: 54px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .tr-ses:first-of-type { border-top: 0; }
+.tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
 .tr-dia { font-weight: 800; font-size: .85rem; line-height: 1.2; }
 .tr-dia span { display: block; font-weight: 400; color: var(--muted); }
 .tr-ses p { margin: 2px 0 0; font-size: .9rem; }
@@ -8998,7 +8999,55 @@ window.MOVES = (function () {
     return h('div', { class: cls },
       h('div', { class: 'tr-dia', text: ddmm(x.data) }, h('span', { text: (feitoDia[x.data] ? '✓ ' : '') + dsem(x.data).slice(0, 3) })),
       h('div', {}, h('b', { text: x.titulo || x.tipo }), h('span', { class: 'tr-tag' + (TR_INTENSO[x.tipo] ? ' intenso' : ''), text: x.tipo }), x.opcional ? h('span', { class: 'tr-tag', text: 'opcional' }) : null,
-        alvo ? h('p', { class: 'tr-alvo', text: alvo }) : null, x.descricao ? h('p', { text: x.descricao }) : null));
+        alvo ? h('p', { class: 'tr-alvo', text: alvo }) : null, x.descricao ? h('p', { text: x.descricao }) : null,
+        x.movida ? h('p', { class: 'tip', text: 'Trocado de ' + dsem(x.movida).slice(0, 3).toLowerCase() + ', ' + ddmm(x.movida) + '.' }) : null,
+        hoje && !feitoDia[x.data] && x.data >= addDias(hoje, -3) ? trTrocaBt(x, hoje) : null));
+  }
+  /* Trocar uma sessão de dia (não deu para correr hoje, inverter com a de amanhã etc.).
+     Se o dia escolhido já tem sessão: entre dias futuros, as duas trocam; vindo de hoje ou de um dia passado,
+     a sessão do dia escolhido é substituída. */
+  function trTrocaBt(x, hoje) {
+    var w = h('div', { class: 'tr-troca' }), bt = h('button', { type: 'button', class: 'link', text: x.data <= hoje ? 'Não deu hoje? Passar para outro dia' : 'Trocar de dia' });
+    bt.addEventListener('click', function () {
+      if (w.querySelector('.durs')) { w.querySelector('.durs').remove(); w.querySelector('.tip') && w.querySelector('.tip').remove(); return; }
+      var p = trPlano(), prova = p && p.meta && p.meta.prova, ch = h('div', { class: 'durs', role: 'group', 'aria-label': 'Escolha o novo dia' }), info = h('p', { class: 'tip', role: 'status' });
+      for (var i = 0; i < 7; i++) {
+        (function (d) {
+          if (d === x.data || (prova && d >= prova)) return;
+          var y = trSessaoDe(d), b = h('button', { type: 'button', class: 'dur', text: dsem(d).slice(0, 3) + ' ' + ddmm(d) + (y ? ' ⇄' : '') });
+          b.addEventListener('click', function () {
+            if (!b.dataset.ok) {
+              ch.querySelectorAll('.dur').forEach(function (z) { z.setAttribute('aria-pressed', 'false'); delete z.dataset.ok; });
+              b.setAttribute('aria-pressed', 'true'); b.dataset.ok = '1';
+              info.textContent = (y ? (x.data <= hoje ? '"' + (x.titulo || x.tipo) + '" vai para ' + dsem(d).toLowerCase() + ' no lugar de "' + (y.titulo || y.tipo) + '".' : 'Troca com "' + (y.titulo || y.tipo) + '" de ' + dsem(d).toLowerCase() + ', que passa para ' + dsem(x.data).toLowerCase() + '.') : '"' + (x.titulo || x.tipo) + '" vai para ' + dsem(d).toLowerCase() + '.') + ' Toque de novo para confirmar.';
+              return;
+            }
+            trMoveSessao(x.data, d, hoje);
+          });
+          ch.appendChild(b);
+        })(addDias(hoje, i));
+      }
+      w.appendChild(ch); w.appendChild(info);
+    });
+    w.insertBefore(bt, w.firstChild);
+    return w;
+  }
+  function trMoveSessao(de, para, hoje) {
+    var p = trPlano(); if (!p || !p.semanas) return;
+    p = JSON.parse(JSON.stringify(p));
+    var a = null, b = null;
+    p.semanas.forEach(function (w) { (w.sessoes || []).forEach(function (s) { if (s.data === de) a = s; else if (s.data === para) b = s; }); });
+    if (!a) return;
+    p.semanas.forEach(function (w) { w.sessoes = (w.sessoes || []).filter(function (s) { return s !== a && s !== b; }); });
+    if (!a.movida) a.movida = de; a.data = para;
+    var poe = [a];
+    if (b) { if (de > hoje) { if (!b.movida) b.movida = para; b.data = de; poe.push(b); } }
+    poe.forEach(function (s) {
+      var alvo = p.semanas.filter(function (w) { var ini = segDe(String(w.inicio || '').slice(0, 10)); return s.data >= ini && s.data <= addDias(ini, 6); })[0] || p.semanas[0];
+      alvo.sessoes.push(s); alvo.sessoes.sort(function (m, n) { return m.data < n.data ? -1 : 1; });
+    });
+    Store.set('treinador', 'plano', p);
+    renderTreinador();
   }
   function trGraf(box, m) {
     var g = h('div', { class: 'gcard' }); box.appendChild(g);
