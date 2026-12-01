@@ -171,6 +171,9 @@ main { padding-block: 20px 72px; }
 @media (max-width: 380px) { .load-row .stepper { grid-template-columns: 34px minmax(0, 1fr) 34px; gap: 3px; } .load-row { gap: 8px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .load-row .stepper input { font-size: 1.05rem; } }
 .field { display: grid; gap: 4px; min-width: 0; }
 .field > span, .field > label { color: var(--muted); font-size: .92rem; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+textarea { min-height: calc(3 * 1.45em + 24px); line-height: 1.45; resize: vertical; }
+#food-relato { min-height: calc(3 * 1.45em + 28px); }
 input, textarea { font: inherit; color: var(--fg); background: var(--bg); border: 2px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0; }
 input:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 input[type="number"] { font-variant-numeric: tabular-nums; font-weight: 700; height: 46px; }
