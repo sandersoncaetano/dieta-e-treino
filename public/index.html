@@ -349,6 +349,7 @@ input[type="date"] { height: 46px; }
 .tr-sem summary span { font-weight: 400; color: var(--muted); font-size: .88rem; }
 .tr-ses { display: grid; grid-template-columns: 54px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .tr-ses:first-of-type { border-top: 0; }
+.dor-aviso { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: .92rem; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
 .tr-dia { font-weight: 800; font-size: .85rem; line-height: 1.2; }
 .tr-dia span { display: block; font-weight: 400; color: var(--muted); }
@@ -2610,6 +2611,10 @@ window.MOVES = (function () {
     var dose = h('span', { class: 'dose', text: plan(ex, it0) + ' × ' + ex.reps });
     var el = h('article', { class: 'lift' + (nowId === ex.id ? ' now' : ''), 'data-ex': ex.id },
       h('div', { class: 'lift-head' }, h('h3', { text: ex.name }), dose),
+      (function () {
+        var dr = dorRecente(ex.id, ex.name, gymDate); if (!dr) return null;
+        return h('p', { class: 'notice dor-aviso', role: 'note', text: '⚠ Em ' + br(dr.data) + ' você anotou dor' + (dr.regioes[0] === 'geral' ? '' : ' no ' + notaRegTxt(dr.regioes)) + (dr.pulou ? ' e pulou este exercício' : dr.hoje != null && dr.antes != null && dr.hoje < dr.antes ? ' e baixou a carga para ' + kgTxt(dr.hoje) : '') + '. Comece leve, sem ir à falha; se doer, pule.' + (dr.antes != null ? ' Carga antes da dor: ' + kgTxt(dr.antes) + '.' : '') });
+      })(),
       how,
       h('div', { class: 'load-row' },
         h('div', { class: 'field' },
@@ -5039,6 +5044,47 @@ window.MOVES = (function () {
       }
     });
   }
+  /* Observação do treino: o que a pessoa escreveu muda a leitura da sessão e o que o app propõe depois.
+     dor/incômodo + região, relógio iniciado fora de hora, cansaço ou doença. */
+  var NOTA_REG = [
+    ['braço', /tr[ií]ceps|b[ií]ceps|braquial|bra[cç]o|cotovelo|antebra[cç]o/i, /tr[ií]ceps|rosca|b[ií]ceps|supino|desenvolv|franc[eê]s|testa|mergulho|paralela|barra fixa|flex[aã]o de bra/i],
+    ['ombro', /ombro|delt/i, /desenvolv|eleva[cç][aã]o|supino|crucifixo|voador|remada|pulley|puxada|encolh|mergulho/i],
+    ['punho', /punho|pulso|m[aã]o/i, /rosca|supino|tr[ií]ceps|flex[aã]o|barra/i],
+    ['peito', /peito|peitoral/i, /supino|crucifixo|voador|flex[aã]o|mergulho/i],
+    ['costas', /costas|dorsal|trap[eé]zio/i, /remada|pulley|puxada|encolh|terra|barra fixa/i],
+    ['lombar', /lombar|coluna/i, /agach|terra|stiff|remada curvada|leg press|hack|good morning|desenvolvimento em p[eé]|levantamento/i],
+    ['joelho', /joelho/i, /agach|hack|leg|extensora|afundo|passada|b[uú]lgaro|cadeira/i],
+    ['perna', /perna|coxa|posterior|quadr[ií]ceps|panturrilha|gl[uú]teo|quadril|virilha/i, /agach|hack|leg|extensora|flexora|afundo|passada|stiff|panturrilha|abdutora|adutora|gl[uú]teo|eleva[cç][aã]o p[eé]lvica/i]
+  ];
+  function notaSinais(txt) {
+    var t = String(txt || ''), o = { dor: [], relogio: false, cansaco: false, texto: t.trim() };
+    if (!t.trim()) return o;
+    if (/\b(dor(es)?\b|do[ií]a|doeu|doendo|inc[oô]mod|les[aã]o|machuc|fisgad|estir|tend[ií]n|inflama|lesionad)/i.test(t)) {
+      NOTA_REG.forEach(function (r) { if (r[1].test(t)) o.dor.push(r[0]); });
+      if (!o.dor.length) o.dor.push('geral');
+    }
+    o.relogio = /(esqueci|n[aã]o (liguei|iniciei|comecei)|atrasei|tarde).{0,40}(rel[oó]gio|strava|grava)|(rel[oó]gio|strava).{0,40}(atrasad|errad|tarde|ajust|esqueci|n[aã]o (gravou|marcou|iniciou))/i.test(t);
+    o.cansaco = /cansad|exaust|dormi (mal|pouco)|sem energia|doente|gripad|resfriad|febre|virose/i.test(t);
+    return o;
+  }
+  function notaRegTxt(rs) { return rs.filter(function (r) { return r !== 'geral'; }).join(' e ') || 'algum ponto'; }
+  // Dor relatada num treino recente (até 14 dias) que envolve este exercício, e ainda não "liberada"
+  // por um treino posterior com o mesmo exercício feito sem queixa.
+  function dorRecente(exId, exNome, ate) {
+    var all = Store.all('treinos') || {}, ks = Object.keys(all).filter(function (k) { var t = all[k]; return t && t.data && t.data < ate && t.data >= addDias(ate, -14); }).sort().reverse();
+    for (var i = 0; i < ks.length; i++) {
+      var t = all[ks[i]], sn = notaSinais(t.nota), it = (t.itens || {})[exId];
+      var afeta = sn.dor.length && (sn.dor.indexOf('geral') >= 0 || NOTA_REG.some(function (r) { return sn.dor.indexOf(r[0]) >= 0 && (r[2].test(exNome) || r[1].test(exNome)); }));
+      if (afeta) {
+        var antes = null;
+        Object.keys(all).filter(function (k) { return all[k].data < t.data && all[k].itens && all[k].itens[exId] && all[k].itens[exId].series > 0; }).sort().reverse().slice(0, 1)
+          .forEach(function (k) { antes = all[k].itens[exId].kg; });
+        return { data: t.data, regioes: sn.dor, pulou: !!(it && !it.series), hoje: it && it.series ? it.kg : null, antes: antes };
+      }
+      if (it && it.series > 0) return null;
+    }
+    return null;
+  }
   /* Análise das atividades */
   var ANA_V = 2, anaBusy = {}, anaMsg = {}, anaFila = false;
   var ANA_NOMES = { WeightTraining: 'Musculação', Pilates: 'Pilates', Yoga: 'Ioga', Workout: 'Treino', HighIntensityIntervalTraining: 'HIIT' };
@@ -5055,7 +5101,8 @@ window.MOVES = (function () {
       vol += (e.kg || 0) * rr.reduce(function (a, b) { return a + b; }, 0);
       if (e.series) ex.push({ id: k, nome: e.nome || k, kg: e.kg || 0, reps: e.reps || 0, series: e.series, rtxt: repsTxt(e), rs: rr });
     });
-    return { key: ks[0], letra: t.treino, nome: t.nome, vol: Math.round(vol), series: ser, planejadas: plan, ex: ex };
+    var pulados = Object.keys(it).filter(function (k) { return !it[k].series && it[k].puladas; }).map(function (k) { return it[k].nome || k; });
+    return { key: ks[0], letra: t.treino, nome: t.nome, vol: Math.round(vol), series: ser, planejadas: plan, ex: ex, pulados: pulados };
   }
   function anaTreinoAnterior(tr) {
     var ks = Object.keys(Store.all('treinos')).filter(function (k) { var t = Store.get('treinos', k); return t.treino === tr.letra && k < tr.key && Object.keys(t.itens || {}).some(function (x) { return t.itens[x].series > 0; }); }).sort();
@@ -5075,7 +5122,7 @@ window.MOVES = (function () {
     }
     if (a.tipo === 'WeightTraining') {
       var tr = anaTreino(a.data);
-      if (tr) { m.treino = tr; var ant = anaTreinoAnterior(tr); if (ant) m.treinoAnt = ant; }
+      if (tr) { m.treino = tr; var ant = anaTreinoAnterior(tr); if (ant) m.treinoAnt = ant; var tn = Store.get('treinos', tr.key); m.nota = notaSinais(tn && tn.nota); }
     }
     if (a.tipo === 'Pilates' || a.tipo === 'Yoga') {
       var l = Store.get('lombar', a.data);
@@ -5117,8 +5164,10 @@ window.MOVES = (function () {
         m.treino.ex.forEach(function (e) { if (pa[e.id] !== undefined) { if (e.kg > pa[e.id]) sub++; else if (e.kg < pa[e.id]) des++; } });
         out.push({ rot: 'Cargas', txt: sub || des ? (sub ? sub + ' subiram' : '') + (sub && des ? ', ' : '') + (des ? des + ' caíram' : '') : 'iguais', dir: sub > des ? 1 : des > sub ? -1 : 0, seta: '', base: 'contra o último ' + m.treino.letra });
       }
-      ind('Duração', m.min, null, function (v) { return v + ' min'; });
-      ind('FC média', m.fc, media(ant, 'fc'), function (v) { return Math.round(v) + ' bpm'; }, false, .03);
+      if (!(m.nota && m.nota.relogio)) {
+        ind('Duração', m.min, null, function (v) { return v + ' min'; });
+        ind('FC média', m.fc, media(ant, 'fc'), function (v) { return Math.round(v) + ' bpm'; }, false, .03);
+      }
     } else {
       ind('Duração', m.min, media(ant, 'min'), function (v) { return Math.round(v) + ' min'; }, true, .08);
       ind('FC média', m.fc, media(ant, 'fc'), function (v) { return Math.round(v) + ' bpm'; }, false, .03);
@@ -5135,7 +5184,7 @@ window.MOVES = (function () {
     return o;
   }
   function anaChave(m) {
-    return JSON.stringify([ANA_V, m.min, m.kcal, m.fc, m.km || 0, (m.pkm || []).length, m.treino ? m.treino.vol : 0, m.treino ? m.treino.series : 0, m.rotina ? m.rotina.series : 0]);
+    return JSON.stringify([ANA_V, m.min, m.kcal, m.fc, m.km || 0, (m.pkm || []).length, m.treino ? m.treino.vol : 0, m.treino ? m.treino.series : 0, m.rotina ? m.rotina.series : 0].concat(m.nota && m.nota.texto ? [m.nota.texto.length, m.nota.dor.join(','), m.nota.relogio] : []));
   }
   function anaVizinhas(m) {
     var st = Store.all('strava'), ont = addDias(m.data, -1);
@@ -5155,6 +5204,7 @@ window.MOVES = (function () {
       'Responda somente com um objeto JSON neste formato: {"veredito":"evolucao|estavel|queda|atencao|inicio","titulo":"até 6 palavras","diagnostico":"2 ou 3 frases","destaques":["até 3 frases curtas com números"],"sugestao":"1 frase prática para a próxima sessão"}. ' +
       'Use "inicio" quando houver menos de 2 atividades anteriores; use "atencao" quando algo fugir do combinado, como muitos km acima de 150 bpm, ou sinal de cansaço acumulado. ' +
       'Atividade atual (' + anaGrupoNome(m.grupo) + '): ' + JSON.stringify(anaCompacta(m)) + '. ' +
+      (m.nota && m.nota.texto ? 'Observação que ele escreveu sobre esta sessão (leve a sério: dor justifica carga menor e exercícios pulados, e não é queda de desempenho; relógio iniciado fora de hora invalida duração, FC e calorias): "' + m.nota.texto.replace(/"/g, "'") + '". ' : '') +
       (ta ? 'Último treino da mesma letra: ' + JSON.stringify(ta) + '. ' : '') +
       'Anteriores do mesmo tipo, da mais recente para a mais antiga: ' + JSON.stringify(ant.map(anaCompacta)) + '. ' +
       'Outras atividades próximas: ' + (anaVizinhas(m).join('; ') || 'nenhuma') + '.';
@@ -5202,6 +5252,8 @@ window.MOVES = (function () {
     var ses = corr && m.km ? trSessaoDe(m.data) : null, intensa = ses && TR_INTENSO[ses.tipo];
     var rt = ses && trPlano() ? trRetornoDe({ id: m.id, data: m.data, pace: m.pace, km: m.km, fc: m.fc }) : null;
     if (corr && m.acima150 && !lib && !intensa) { ve = 'atencao'; motivo = 'fc'; }
+    else if (m.treino && m.nota && m.nota.dor.length) { ve = 'atencao'; motivo = 'dor'; }
+    else if (m.treino && m.nota && m.nota.cansaco && p !== null && p < -.03) { ve = 'estavel'; motivo = 'cansaco'; }
     else if (m.treino && m.treino.planejadas && m.treino.series < m.treino.planejadas) { ve = 'atencao'; motivo = 'series'; }
     else if (mesmoDia >= 2) { ve = 'atencao'; motivo = 'carga'; }
     else if (m.treino ? !m.treinoAnt : n < 2) ve = 'inicio';
@@ -5209,7 +5261,7 @@ window.MOVES = (function () {
     else ve = p >= .03 ? 'evolucao' : p <= -.03 ? 'queda' : 'estavel';
     var nomeG = anaGrupoNome(m.grupo).toLowerCase(), L = m.treino ? m.treino.letra : '';
     var T = m.km ? { evolucao: 'Mais eficiente que a média', estavel: 'No mesmo nível das anteriores', queda: 'Mais pesada que a média', inicio: 'Começo da série', atencao: { fc: 'FC acima do combinado', carga: 'Muitas atividades seguidas' }[motivo] }
-      : m.treino ? { evolucao: 'Volume subiu no treino ' + L, estavel: 'Treino ' + L + ' estável', queda: 'Volume caiu no treino ' + L, inicio: 'Primeiro treino ' + L + ' para comparar', atencao: { series: 'Faltaram séries', carga: 'Muitas atividades seguidas' }[motivo] }
+      : m.treino ? { evolucao: 'Volume subiu no treino ' + L, estavel: 'Treino ' + L + ' estável', queda: 'Volume caiu no treino ' + L, inicio: 'Primeiro treino ' + L + ' para comparar', atencao: { series: 'Faltaram séries', carga: 'Muitas atividades seguidas', dor: 'Treino adaptado por dor' }[motivo] }
       : { evolucao: 'Sessão mais longa', estavel: 'Sessão no mesmo ritmo', queda: 'Sessão mais curta', inicio: 'Começo da série', atencao: 'Muitas atividades seguidas' };
     var dg = [];
     if (m.km) {
@@ -5220,8 +5272,11 @@ window.MOVES = (function () {
       if (corr && m.acima150 && !intensa) dg.push(m.acima150 + (m.acima150 === 1 ? ' km ficou' : ' km ficaram') + ' acima de 150 bpm' + (lib ? '.' : ', acima do combinado para corrida leve.'));
       else if (m.deriva >= 12 && !(ses && /aquec/i.test(ses.descricao || ''))) dg.push('A FC subiu ' + m.deriva + ' bpm do primeiro ao último km.');
     } else if (m.treino) {
+      if (motivo === 'dor') dg.push('Você relatou dor ' + (m.nota.dor[0] === 'geral' ? 'no treino' : 'no ' + notaRegTxt(m.nota.dor)) + (m.treino.pulados.length ? ' e pulou ' + m.treino.pulados.join(', ') : '') + '. Reduzir carga e pular o que doía foi a decisão certa: a queda de volume não conta como regressão.');
+      if (motivo === 'cansaco') dg.push('Você anotou cansaço ou mal-estar: volume mais baixo hoje é esperado e não indica queda real.');
       dg.push('Treino ' + L + ' com ' + m.treino.series + ' séries' + (m.treino.planejadas ? ' de ' + m.treino.planejadas + ' planejadas' : '') + ' e ' + nInt(m.treino.vol) + ' kg de volume.');
-      if (m.treinoAnt && p !== null) dg.push(Math.abs(p) < .03 ? 'Volume praticamente igual ao último treino ' + L + '.' : 'O volume ficou ' + pctTxt(p) + (p > 0 ? ' acima' : ' abaixo') + ' do último treino ' + L + '.');
+      if (m.nota && m.nota.relogio) dg.push('O relógio foi iniciado fora de hora: duração, FC e calorias desta sessão não valem para comparação.');
+      else if (m.treinoAnt && p !== null && !motivo) dg.push(Math.abs(p) < .03 ? 'Volume praticamente igual ao último treino ' + L + '.' : 'O volume ficou ' + pctTxt(p) + (p > 0 ? ' acima' : ' abaixo') + ' do último treino ' + L + '.');
       else dg.push('É o primeiro treino ' + L + ' registrado para comparar.');
     } else {
       dg.push(Math.round(m.min) + ' min de ' + nomeG + (m.fc ? ', com FC média de ' + Math.round(m.fc) + ' bpm' : '') + '.');
@@ -5246,7 +5301,9 @@ window.MOVES = (function () {
       sug = ve === 'queda' ? 'Na próxima, vá num ritmo confortável e veja se foi só um dia mais pesado.' : 'Mantenha a regularidade e o ritmo confortável.';
     } else if (m.treino) {
       var sobe = (m.treino.ex || []).filter(function (e) { var ea = m.treinoAnt && m.treinoAnt.ex.filter(function (x) { return x.id === e.id; })[0]; return e.rs && e.rs.length && Math.min.apply(null, e.rs) >= 12 && e.kg > 0 && (!ea || ea.kg === e.kg); })[0];
-      sug = motivo === 'series' ? 'Complete as ' + m.treino.planejadas + ' séries planejadas do treino ' + L + '.'
+      sug = motivo === 'dor' ? 'Nos próximos treinos com ' + (m.nota.dor[0] === 'geral' ? 'esses exercícios' : notaRegTxt(m.nota.dor)) + ', comece com a carga de hoje, sem ir à falha, e só volte à anterior se não doer. Se a dor durar mais de alguns dias ou piorar, procure um médico ou fisioterapeuta.'
+        : motivo === 'cansaco' ? 'Durma bem e repita as cargas no próximo treino ' + L + ' antes de pensar em subir.'
+        : motivo === 'series' ? 'Complete as ' + m.treino.planejadas + ' séries planejadas do treino ' + L + '.'
         : sobe ? 'No ' + sobe.nome + ' você fez ' + sobe.rtxt + ' com ' + fmtN(sobe.kg, 1) + ' kg: suba um pouco a carga.'
         : ve === 'queda' ? 'Descanse bem antes do próximo treino ' + L + '; se a queda se repetir, aumente o descanso entre as séries.'
         : 'Tente subir 1 repetição ou um pouco de carga em um exercício.';
@@ -5254,8 +5311,9 @@ window.MOVES = (function () {
       sug = m.rotina && !m.rotina.concluida ? 'Tente completar a rotina inteira na próxima.' : 'Mantenha a regularidade.';
     }
     if (motivo === 'carga') sug = 'Muitas atividades em pouco tempo: faça a próxima mais leve ou descanse.';
+    if (m.nota && m.nota.relogio) dest = dest.filter(function (x) { return !/^(FC|Duração)/.test(x); });
     if (rt && rt.itens.length > 1) dest = rt.itens.slice(1, 3).concat(dest).slice(0, 4);
-    return { veredito: ve, titulo: rt ? (rt.nivel === 'bom' ? 'Como o plano pedia' : rt.nivel === 'atencao' ? 'Acima do combinado no plano' : 'Fora do ritmo do plano') + ' · ' + (T[ve] || VERED[ve][0]).toLowerCase() : T[ve] || VERED[ve][0], diagnostico: dg.slice(0, rt ? 4 : 3).join(' '), destaques: dest, sugestao: sug };
+    return { veredito: ve, titulo: rt ? (rt.nivel === 'bom' ? 'Como o plano pedia' : rt.nivel === 'atencao' ? 'Acima do combinado no plano' : 'Fora do ritmo do plano') + ' · ' + (T[ve] || VERED[ve][0]).toLowerCase() : T[ve] || VERED[ve][0], diagnostico: dg.slice(0, rt || (m.nota && m.nota.texto) ? 4 : 3).join(' '), destaques: dest, sugestao: sug };
   }
   function analisaLocal(id) {
     var m = anaMet(id); if (!m) return;
@@ -8862,6 +8920,7 @@ window.MOVES = (function () {
       'Corridas dos últimos 60 dias (pace em segundos por km; pkm = pace de cada km; fckm = FC média de cada km): ' + JSON.stringify(rs),
       'Pedaladas das últimas 4 semanas: ' + JSON.stringify(bikes),
       'Dias com musculação nos últimos 14 dias: ' + JSON.stringify(gym),
+      (function () { var ns = treinosOk().filter(function (r) { return r.v.data >= addDias(hoje, -14) && r.v.nota && r.v.nota.trim(); }).map(function (r) { return r.v.data + ' (' + (r.v.nome || 'musculação') + '): ' + r.v.nota.trim().slice(0, 300); }); return ns.length ? 'Observações que ele escreveu nos treinos de musculação (dores, cansaço, imprevistos). Leve em conta no plano: com dor nas pernas, lombar ou joelho, reduza a intensidade e explique; com dor só nos braços, a corrida segue normal: ' + ns.join(' | ') : ''; })(),
       (function () { var e = diasEspeciais(addDias(hoje, -14), m.prova); return e.length ? 'Feriados e eventos (passados e previstos): ' + e.join('; ') + '. Num feriado ou evento ele pode não correr: não trate como falha; nos próximos, prefira não marcar sessão-chave ou marque opcional.' : ''; })(),
       antSes.length ? 'Sessões que você planejou para os últimos 14 dias (compare com o que foi feito): ' + JSON.stringify(antSes) : 'Ainda não havia plano anterior.',
       'Tarefas: 1) Analise a semana que passou e a tendência (pace, FC, deriva cardíaca, regularidade dos parciais) em relação à meta e ao que foi planejado. 2) Estime o tempo que ele faria hoje nos ' + m.km + ' km em esforço de prova, se houver base. 3) Detalhe as sessões de ' + trPeriodo().ini + ' a ' + trPeriodo().fim2 + ' (esta semana e a próxima), todas em semana.sessoes, seguindo a disponibilidade por dia acima (corridas de manhã). Nos intervalados, diga na descrição quantos tiros, a distância ou o tempo de cada um, o pace e a recuperação. ' + (trPeriodo().fim2 === m.prova ? 'A prova cai nesse período: inclua-a como última sessão. ' : '') + '4) Para cada semana depois de ' + trPeriodo().fim2 + ' até a prova, dê só o título e o foco em uma frase (progressão de no máximo cerca de 10% de volume por semana e semana final mais leve). Seja realista: se a meta parecer difícil para o prazo, diga e sugira uma meta intermediária, mas mantenha o plano voltado à meta.',
