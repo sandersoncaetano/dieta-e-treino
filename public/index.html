@@ -8028,23 +8028,18 @@ window.MOVES = (function () {
     // Receitas rápidas: favoritas e mais usadas, primeiro as do tipo de refeição escolhido.
     var TAG = { cafe: 'cafe', almoco: 'almoco', jantar: 'almoco', lanche: 'lanche', sobremesa: 'sobremesa' }, tg = foodTipo && TAG[foodTipo];
     function pontos(r) { var u = recUsos(r.id); return (r.v.fav ? 1000 : 0) + (tg && (r.v.tags || []).indexOf(tg) >= 0 ? 500 : 0) + u.n * 10 + (u.ult ? Number(u.ult.replace(/-/g, '')) / 1e8 : 0); }
-    var top = rs.slice().sort(function (a, b) { return pontos(b) - pontos(a); }).slice(0, 6);
     function escolhe(id) {
       var rr = id && Store.get('receitas', id);
       foodRec = { id: id || '', qtd: 1, un: 'porcao' };
       renderRecPick(); $('food-msg').textContent = '';
     }
-    var rap = h('div', { class: 'rec-rap', role: 'group', 'aria-label': 'Receitas rápidas' });
-    top.forEach(function (r) {
-      var b = h('button', { type: 'button', class: 'chip-mini rec-chip', 'aria-pressed': String(r.id === foodRec.id), text: (r.v.fav ? '★ ' : '') + r.v.nome });
-      b.addEventListener('click', function () { escolhe(r.id === foodRec.id ? '' : r.id); });
-      rap.appendChild(b);
-    });
+    // Só a lista: favoritas e as mais usadas para o tipo de refeição vêm primeiro.
+    var ord = rs.slice().sort(function (a, b) { return pontos(b) - pontos(a); });
     var sel = h('select', { id: 'food-rec-sel', 'aria-label': 'Usar uma receita salva' });
-    sel.appendChild(h('option', { value: '', text: rs.length > top.length ? 'Outra receita…' : 'Nenhuma receita' }));
-    rs.forEach(function (r) { var o = h('option', { value: r.id, text: r.v.nome }); if (r.id === foodRec.id) o.selected = true; sel.appendChild(o); });
+    sel.appendChild(h('option', { value: '', text: 'Nenhuma receita' }));
+    ord.forEach(function (r) { var o = h('option', { value: r.id, text: (r.v.fav ? '★ ' : '') + r.v.nome }); if (r.id === foodRec.id) o.selected = true; sel.appendChild(o); });
     sel.addEventListener('change', function () { escolhe(sel.value); });
-    var wrap = h('div', { class: 'rec-pick' }, h('span', { class: 'cfg-lbl', text: '🍲 Comeu uma receita sua? Toque nela' }), rap, rs.length > top.length || foodRec.id ? sel : null);
+    var wrap = h('div', { class: 'rec-pick' }, h('label', { class: 'cfg-lbl', for: 'food-rec-sel', text: '🍲 Comeu uma receita sua?' }), sel);
     var r = foodRec.id && Store.get('receitas', foodRec.id);
     if (r) {
       var q = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', id: 'food-rec-qtd' });
