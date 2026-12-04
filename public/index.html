@@ -350,6 +350,7 @@ input[type="date"] { height: 46px; }
 .tr-ses { display: grid; grid-template-columns: 54px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .tr-ses:first-of-type { border-top: 0; }
 .dor-aviso { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: .92rem; }
+.ag-box { margin: 10px 0; display: grid; gap: 8px; } .ag-row { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: center; } .ag-row select { min-height: 44px; width: 100%; } .ag-row.hoje .ag-dia { color: var(--accent); font-weight: 700; } .ag-box .link { justify-self: start; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
 .tr-dia { font-weight: 800; font-size: .85rem; line-height: 1.2; }
 .tr-dia span { display: block; font-weight: 400; color: var(--muted); }
@@ -2207,7 +2208,7 @@ window.MOVES = (function () {
   }
   function setDay(d) {
     curDay = d; gymDate = d; foodDate = d; lombDay = d;
-    sel = 'ABCDE'.charAt(Math.min(Math.max(weekday(d), 1), 5) - 1);
+    sel = treinoDoDia(d) || sel;
     pickDefault();
     if (window.setLombarDay) window.setLombarDay(d);
     $('lomb-session').hidden = d !== today;
@@ -2258,11 +2259,27 @@ window.MOVES = (function () {
   var gymDate = today;
   var howMode = {}, gymFlash = '';
   var sel = 'ABCDE'.charAt(Math.min(Math.max(weekday(today), 1), 5) - 1);
+  /* Agenda da semana: qual treino cai em cada dia. Padrão = dia definido na ficha; a pessoa pode
+     reorganizar uma semana específica (perfil/agenda.semanas[segunda] = { diaDaSemana: letra }). */
+  function agendaPadrao() {
+    var m = {}, ks = Object.keys(TREINOS), tem = ks.some(function (k) { return TREINOS[k].day != null; });
+    if (tem) ks.forEach(function (k) { if (TREINOS[k].day != null && m[TREINOS[k].day] == null) m[TREINOS[k].day] = k; });
+    else ks.slice(0, 5).forEach(function (k, i) { m[i + 1] = k; });
+    return m;
+  }
+  function agendaSemana(seg) {
+    var ag = Store.get('perfil', 'agenda'), o = ag && ag.semanas && ag.semanas[seg];
+    if (!o) return agendaPadrao();
+    var m = {}; Object.keys(o).forEach(function (d) { if (o[d] && TREINOS[o[d]]) m[d] = o[d]; }); return m;
+  }
+  function treinoDoDia(d) { return agendaSemana(segDe(d))[weekday(d)] || null; }
+  function diaDoTreino(k, seg) { var m = agendaSemana(seg); for (var d in m) if (m[d] === k) return Number(d); return null; }
   // Treinos da semana que ficaram sem fazer (o dia deles já passou e não houve registro).
   function treinosFaltando() {
     var seg = segDe(gymDate), wd = weekday(gymDate), dw = wd === 0 ? 7 : wd;
     return Object.keys(TREINOS).filter(function (k) {
-      if (TREINOS[k].day >= dw) return false;
+      var dk = diaDoTreino(k, seg); if (dk === 0) dk = 7;
+      if (dk == null || dk >= dw) return false;
       for (var i = 0; i < 7; i++) { var d = addDias(seg, i); if (d < gymDate && Store.get('treinos', d + '_' + k)) return false; }
       return true;
     });
@@ -2894,7 +2911,57 @@ window.MOVES = (function () {
       b.dataset.t = k; row.appendChild(b);
     });
     var ed = $('tr-editar'); if (ed) ed.remove();
+    var og = $('tr-agenda'); if (og) og.remove(); var op = $('ag-box'); if (op) op.remove();
     row.parentNode.appendChild(h('button', { type: 'button', class: 'howbtn fi-edita', id: 'tr-editar', text: '✎ Editar minha ficha', on: { click: abreFicha } }));
+    row.parentNode.appendChild(h('button', { type: 'button', class: 'howbtn fi-edita', id: 'tr-agenda', text: '⇅ Organizar a semana', on: { click: abreAgenda } }));
+  }
+  /* Organizar a semana: escolher o treino de cada dia (esta semana ou a próxima). Escolher um treino
+     que já está em outro dia troca os dois de lugar. */
+  var agSeg = null;
+  function abreAgenda() {
+    var old = $('ag-box'); if (old) { old.remove(); return; }
+    var hoje = Store.day(), segH = segDe(hoje);
+    if (!agSeg || agSeg < segH) agSeg = weekday(hoje) >= 5 || weekday(hoje) === 0 ? addDias(segH, 7) : segH;
+    var box = h('div', { class: 'card ag-box', id: 'ag-box' });
+    function desenha() {
+      box.textContent = '';
+      var m = agendaSemana(agSeg), ag = Store.get('perfil', 'agenda') || {}, mudou = !!(ag.semanas && ag.semanas[agSeg]);
+      var semB = h('div', { class: 'durs', role: 'group', 'aria-label': 'Semana' });
+      [[segH, 'Esta semana'], [addDias(segH, 7), 'Próxima semana']].forEach(function (o) {
+        var b = h('button', { type: 'button', class: 'dur', 'aria-pressed': o[0] === agSeg ? 'true' : 'false', text: o[1] + ' (' + br(o[0]).slice(0, 5) + ')' });
+        b.addEventListener('click', function () { agSeg = o[0]; desenha(); }); semB.appendChild(b);
+      });
+      box.appendChild(h('h3', { text: 'Organizar a semana' }));
+      box.appendChild(h('p', { class: 'tip', text: 'Escolha o treino de cada dia. Se escolher um treino que já está em outro dia, os dois trocam de lugar. Vale só para a semana escolhida.' }));
+      box.appendChild(semB);
+      [1, 2, 3, 4, 5, 6, 0].forEach(function (wd, i) {
+        var d = addDias(agSeg, i), feito = Object.keys(TREINOS).filter(function (k) { return Store.get('treinos', d + '_' + k); })[0];
+        var s = h('select', { id: 'ag-dia-' + wd, 'aria-label': DIAS_SEM[wd] });
+        s.appendChild(h('option', { value: '', text: 'Sem musculação' }));
+        Object.keys(TREINOS).forEach(function (k) { var o = h('option', { value: k, text: k + ' · ' + TREINOS[k].name }); if (m[wd] === k) o.selected = true; s.appendChild(o); });
+        if (feito || d < hoje) s.disabled = true;
+        s.addEventListener('change', function () {
+          var nm = Object.assign({}, m), v = s.value, ant = nm[wd];
+          if (v) Object.keys(nm).forEach(function (o) { if (o != wd && nm[o] === v) { var od = addDias(agSeg, (Number(o) + 6) % 7); if (od >= hoje && !Object.keys(TREINOS).some(function (k) { return Store.get('treinos', od + '_' + k); })) nm[o] = ant || ''; } });
+          nm[wd] = v;
+          var a = Store.get('perfil', 'agenda') || {}; a.semanas = a.semanas || {};
+          Object.keys(a.semanas).forEach(function (k) { if (k < addDias(segH, -28)) delete a.semanas[k]; });
+          a.semanas[agSeg] = nm; Store.set('perfil', 'agenda', a);
+          if (d === gymDate || segDe(gymDate) === agSeg) { sel = treinoDoDia(gymDate) || sel; pickDefault(); renderGym(); }
+          var hj = $('hoje'); if (hj) hj.textContent = diaTxt(gymDate) + (gymDate === hoje ? '' : ' (' + br(gymDate) + ')');
+          desenha();
+        });
+        box.appendChild(h('div', { class: 'ag-row' + (d === hoje ? ' hoje' : '') }, h('span', { class: 'ag-dia', text: DIAS_SEM[wd].slice(0, 3) + ' ' + br(d).slice(0, 5) }), s, feito ? h('span', { class: 'tip', text: '✓ ' + feito }) : null));
+      });
+      if (mudou) {
+        var rs = h('button', { type: 'button', class: 'link', text: 'Voltar à ordem da ficha' });
+        rs.addEventListener('click', function () { var a = Store.get('perfil', 'agenda') || {}; if (a.semanas) delete a.semanas[agSeg]; Store.set('perfil', 'agenda', a); sel = treinoDoDia(gymDate) || sel; pickDefault(); renderGym(); desenha(); });
+        box.appendChild(rs);
+      }
+      if (pratica('cardio') && agSeg > segH) box.appendChild(h('p', { class: 'tip', text: 'Mudou o dia de perna? Em Cardio › Treinador, toque em Refazer plano para as corridas se ajustarem.' }));
+    }
+    desenha();
+    $('tr-agenda').insertAdjacentElement('afterend', box);
   }
 
   /* Cardio */
@@ -3021,7 +3088,7 @@ window.MOVES = (function () {
       Object.assign(TREINOS, JSON.parse(nova));
       if (!primeira || !TREINOS[sel]) {
         var dw = weekday(Store.day()), ks = Object.keys(TREINOS);
-        sel = ks.filter(function (k) { return TREINOS[k].day === dw; })[0] || ks[0];
+        sel = treinoDoDia(Store.day()) || ks.filter(function (k) { return TREINOS[k].day === dw; })[0] || ks[0];
         try { buildGymTop(); renderGym(); } catch (e) {}
       }
     }
@@ -3059,8 +3126,8 @@ window.MOVES = (function () {
   var DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   function diaTxt(d) {
     var w = weekday(d);
-    if (PERFIL.legado) return DIA[w];
-    var k = pratica('academia') ? Object.keys(TREINOS).filter(function (x) { return TREINOS[x].day === w; })[0] : null;
+    var agw = Store.get('perfil', 'agenda'); if (PERFIL.legado && !(agw && agw.semanas && agw.semanas[segDe(d)])) return DIA[w];
+    var k = pratica('academia') ? treinoDoDia(d) : null;
     return DIAS_SEM[w] + (k ? ': treino ' + k + ' (' + TREINOS[k].name + ')' : '');
   }
   // Ficha inicial para quem ainda não montou a sua (3 treinos de corpo todo; cargas para ajustar).
@@ -8920,6 +8987,7 @@ window.MOVES = (function () {
       'Corridas dos últimos 60 dias (pace em segundos por km; pkm = pace de cada km; fckm = FC média de cada km): ' + JSON.stringify(rs),
       'Pedaladas das últimas 4 semanas: ' + JSON.stringify(bikes),
       'Dias com musculação nos últimos 14 dias: ' + JSON.stringify(gym),
+      (function () { var sg = segDe(hoje), out = []; [sg, addDias(sg, 7)].forEach(function (w) { var a = Store.get('perfil', 'agenda'); if (!(a && a.semanas && a.semanas[w])) return; var m = agendaSemana(w); out.push('semana de ' + br(w) + ': ' + [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return m[d]; }).map(function (d) { return TR_DIA_NOME[d] + ' ' + TREINOS[m[d]].name; }).join(', ')); }); return out.length ? 'ATENÇÃO, ele reorganizou a musculação (isso vale mais que o dia de perna informado acima): ' + out.join(' | ') + '. Planeje as corridas considerando os dias de perna dessas semanas.' : ''; })(),
       (function () { var ns = treinosOk().filter(function (r) { return r.v.data >= addDias(hoje, -14) && r.v.nota && r.v.nota.trim(); }).map(function (r) { return r.v.data + ' (' + (r.v.nome || 'musculação') + '): ' + r.v.nota.trim().slice(0, 300); }); return ns.length ? 'Observações que ele escreveu nos treinos de musculação (dores, cansaço, imprevistos). Leve em conta no plano: com dor nas pernas, lombar ou joelho, reduza a intensidade e explique; com dor só nos braços, a corrida segue normal: ' + ns.join(' | ') : ''; })(),
       (function () { var e = diasEspeciais(addDias(hoje, -14), m.prova); return e.length ? 'Feriados e eventos (passados e previstos): ' + e.join('; ') + '. Num feriado ou evento ele pode não correr: não trate como falha; nos próximos, prefira não marcar sessão-chave ou marque opcional.' : ''; })(),
       antSes.length ? 'Sessões que você planejou para os últimos 14 dias (compare com o que foi feito): ' + JSON.stringify(antSes) : 'Ainda não havia plano anterior.',
