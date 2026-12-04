@@ -350,7 +350,7 @@ input[type="date"] { height: 46px; }
 .tr-ses { display: grid; grid-template-columns: 54px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .tr-ses:first-of-type { border-top: 0; }
 .dor-aviso { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: .92rem; }
-.ag-box { margin: 10px 0; display: grid; gap: 8px; } .ag-row { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: center; } .ag-row select { min-height: 44px; width: 100%; } .ag-row.hoje .ag-dia { color: var(--accent); font-weight: 700; } .ag-box .link { justify-self: start; }
+.ag-box { margin: 10px 0; display: grid; gap: 8px; } .ag-row { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: center; } .ag-row select { min-height: 44px; width: 100%; } .ag-row.hoje .ag-dia { color: var(--accent); font-weight: 700; } .ag-box .link { justify-self: start; } .ag-acoes { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
 .tr-dia { font-weight: 800; font-size: .85rem; line-height: 1.2; }
 .tr-dia span { display: block; font-weight: 400; color: var(--muted); }
@@ -2932,7 +2932,7 @@ window.MOVES = (function () {
         b.addEventListener('click', function () { agSeg = o[0]; desenha(); }); semB.appendChild(b);
       });
       box.appendChild(h('h3', { text: 'Organizar a semana' }));
-      box.appendChild(h('p', { class: 'tip', text: 'Escolha o treino de cada dia. Se escolher um treino que já está em outro dia, os dois trocam de lugar. Vale só para a semana escolhida.' }));
+      box.appendChild(h('p', { class: 'tip', text: 'Escolha o treino de cada dia. Se escolher um treino que já está em outro dia, os dois trocam de lugar. A mudança vale só para a semana escolhida; para manter sempre, toque em Usar esta ordem sempre.' }));
       box.appendChild(semB);
       [1, 2, 3, 4, 5, 6, 0].forEach(function (wd, i) {
         var d = addDias(agSeg, i), feito = Object.keys(TREINOS).filter(function (k) { return Store.get('treinos', d + '_' + k); })[0];
@@ -2956,7 +2956,25 @@ window.MOVES = (function () {
       if (mudou) {
         var rs = h('button', { type: 'button', class: 'link', text: 'Voltar à ordem da ficha' });
         rs.addEventListener('click', function () { var a = Store.get('perfil', 'agenda') || {}; if (a.semanas) delete a.semanas[agSeg]; Store.set('perfil', 'agenda', a); sel = treinoDoDia(gymDate) || sel; pickDefault(); renderGym(); desenha(); });
-        box.appendChild(rs);
+        var fx = h('button', { type: 'button', class: 'howbtn', id: 'ag-fixa', text: 'Usar esta ordem sempre' });
+        var fxm = h('p', { class: 'tip', role: 'status' });
+        fx.addEventListener('click', function () {
+          if (!fx.dataset.ok) { fx.dataset.ok = '1'; fx.textContent = 'Confirmar: mudar a ficha'; fxm.textContent = 'Os dias dos treinos na sua ficha passam a ser estes, em todas as semanas.'; return; }
+          var mm = agendaSemana(agSeg), fa = Store.get('perfil', 'ficha_academia'), velha = agendaPadrao();
+          // As semanas antes da escolhida (a atual, se for a próxima) continuam com a ordem antiga.
+          var a0 = Store.get('perfil', 'agenda') || {}; a0.semanas = a0.semanas || {};
+          for (var w = segH; w < agSeg; w = addDias(w, 7)) if (!a0.semanas[w]) a0.semanas[w] = velha;
+          Store.set('perfil', 'agenda', a0);
+          if (!(fa && fa.treinos)) fa = { treinos: JSON.parse(JSON.stringify(TREINOS)) };
+          Object.keys(fa.treinos).forEach(function (k) { fa.treinos[k].day = null; });
+          Object.keys(mm).forEach(function (d) { if (fa.treinos[mm[d]]) fa.treinos[mm[d]].day = Number(d); });
+          Store.set('perfil', 'ficha_academia', fa);
+          var a = Store.get('perfil', 'agenda') || {}; if (a.semanas) Object.keys(a.semanas).forEach(function (k) { if (k >= agSeg) delete a.semanas[k]; }); Store.set('perfil', 'agenda', a);
+          aplicaPerfil(); sel = treinoDoDia(gymDate) || sel; pickDefault(); renderGym();
+          if (!$('ag-box')) abreAgenda(); else desenha();
+          var bx = $('ag-box'); bx.insertBefore(h('p', { class: 'verdict bom', role: 'status', text: '✓ Ordem salva na ficha: vale para todas as semanas daqui em diante.' }), bx.children[2]);
+        });
+        box.appendChild(h('div', { class: 'ag-acoes' }, fx, rs)); box.appendChild(fxm);
       }
       if (pratica('cardio') && agSeg > segH) box.appendChild(h('p', { class: 'tip', text: 'Mudou o dia de perna? Em Cardio › Treinador, toque em Refazer plano para as corridas se ajustarem.' }));
     }
