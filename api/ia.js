@@ -2,7 +2,7 @@
 // Recebe { prompt, imagens: [{ tipo, base64 }] } e devolve { resultado } com o JSON pedido no prompt.
 import { env, responde, corpo, usuario, banco, rota, chaveDe } from './_lib.js';
 
-export const config = { maxDuration: 120 };
+export const config = { maxDuration: 300 };
 
 function tipoDe(p) {
   if (p.includes('treinador de corrida')) return 'treinador';
@@ -28,7 +28,7 @@ const POR_TIPO = {
   atividade: { leve: false, max: 1000 },
   semana: { leve: true, max: 500 },
   fechamento: { leve: true, max: 500 },
-  treinador: { leve: false, max: 6000 },
+  treinador: { leve: false, max: 12000 },
   ficha: { leve: false, max: 8000 },
   triagem: { leve: true, max: 600 },
   outro: { leve: false, max: 2000 }
