@@ -9038,7 +9038,7 @@ window.MOVES = (function () {
       var lista = r.semana ? [Object.assign({ inicio: segDe(s0 || per.ini) }, r.semana)].concat(Array.isArray(r.proximas) ? r.proximas : []) : (Array.isArray(r.semanas) ? r.semanas : []);
       var sem = lista.slice(0, 8).map(function (w) {
         return { inicio: String(w.inicio || ''), titulo: String(w.titulo || ''), foco: String(w.foco || ''),
-          sessoes: (Array.isArray(w.sessoes) ? w.sessoes : []).slice(0, 7).map(function (x) {
+          sessoes: (Array.isArray(w.sessoes) ? w.sessoes : []).slice(0, 21).map(function (x) {
             return { data: String(x.data || ''), tipo: String(x.tipo || 'leve'), titulo: String(x.titulo || ''), descricao: String(x.descricao || ''), km: Number(x.km) || null, pace: String(x.pace || ''), fc_max: Number(x.fc_max) || null, opcional: x.opcional === true };
           }) };
       });
@@ -9050,7 +9050,7 @@ window.MOVES = (function () {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(x.data)) return;
         var ini = segDe(x.data), w = sem.filter(function (y) { return y.inicio === ini; })[0];
         if (!w) { w = { inicio: ini, titulo: 'Semana', foco: '', sessoes: [] }; sem.push(w); }
-        w.sessoes.push(x);
+        if (w.sessoes.length < 7) w.sessoes.push(x);
       });
       sem.sort(function (a, b) { return a.inicio < b.inicio ? -1 : 1; });
       if (!sem.length) throw new Error('vazio');
@@ -9058,7 +9058,8 @@ window.MOVES = (function () {
         estimativa_seg: Number(r.estimativa_seg) || null, chance: String(r.chance || ''), alertas: (Array.isArray(r.alertas) ? r.alertas : []).slice(0, 3).map(String),
         semanas: sem, ultima: ult, ate: per.fim, meta: trMeta(), criado: new Date().toISOString() });
     }).catch(function (e) {
-      trMsg = e && e.message === 'indisponivel' ? ('O treinador automático não está disponível aqui.' + window.semChave()) : 'Não consegui montar o plano agora. Tente de novo.';
+      try { console.error('treinador', e); } catch (x) {}
+      trMsg = e && e.message === 'indisponivel' ? ('O treinador automático não está disponível aqui.' + window.semChave()) : 'Não consegui montar o plano agora (' + String(e && e.message || e).slice(0, 80) + '). Tente de novo.';
     }).then(function () { trBusy = false; renderTreinador(); });
   }
   // Retorno de cada corrida contra a sessão planejada, calculado no app (sem IA).
