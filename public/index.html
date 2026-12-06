@@ -351,7 +351,6 @@ input[type="date"] { height: 46px; }
 .tr-ses:first-of-type { border-top: 0; }
 .dor-aviso { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: .92rem; }
 .ag-box { margin: 10px 0; display: grid; gap: 8px; } .ag-row { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: center; } .ag-row select { min-height: 44px; width: 100%; } .ag-row.hoje .ag-dia { color: var(--accent); font-weight: 700; } .ag-box .link { justify-self: start; } .ag-acoes { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-.ia-ext { display: grid; gap: 8px; } .ia-ext-l { display: grid; gap: 4px; } .ia-ext-l code { word-break: break-all; font-size: .85rem; padding: 6px 8px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.12)); } .ia-ext-l .link { justify-self: start; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
 .tr-dia { font-weight: 800; font-size: .85rem; line-height: 1.2; }
 .tr-dia span { display: block; font-weight: 400; color: var(--muted); }
@@ -3260,50 +3259,7 @@ window.MOVES = (function () {
         h('p', { class: 'tip', text: 'Tudo aqui é opcional e pode ser feito depois, pelo menu Conta.' }),
         h('div', { class: 'cfg-con' }, h('b', { text: 'Strava' }), h('span', { class: 'tip', text: 'Traz as atividades que você registra lá: corrida, bike, caminhada, musculação, pilates e outras, com tempo, calorias e frequência cardíaca.' }), st),
         h('div', { class: 'cfg-con' }, h('b', { text: 'Health Connect (Android)' }), h('span', { class: 'tip', text: 'O Health Connect é um app do Google para Android que guarda num só lugar as suas informações de saúde: passos, peso e medidas do corpo, sono, frequência cardíaca e atividades físicas. O Peleja recebe esses dados pelo app Peleja Sync.' }), hc),
-        secChave(), secOutrasIA());
-    }
-    /* Acesso de leitura para outra IA (ChatGPT): token pessoal, só os dados da pessoa, revogável. */
-    function secOutrasIA() {
-      var st = h('span', { class: 'tip', role: 'status', text: 'Conferindo…' }), out = h('div', { class: 'ia-ext', hidden: '' });
-      var gera = h('button', { type: 'button', class: 'howbtn', id: 'cf-ext-gera', text: 'Gerar acesso' }), rv = h('button', { type: 'button', class: 'link', id: 'cf-ext-rv', text: 'Revogar acesso', hidden: '' });
-      function copia(txt, b) { try { navigator.clipboard.writeText(txt); b.textContent = '✓ Copiado'; setTimeout(function () { b.textContent = b.dataset.t; }, 1500); } catch (e) {} }
-      function linha(rot, val, secreto) {
-        var c = h('code', { text: val }), b = h('button', { type: 'button', class: 'link', text: 'Copiar' }); b.dataset.t = 'Copiar';
-        b.addEventListener('click', function () { copia(val, b); });
-        return h('div', { class: 'ia-ext-l' }, h('b', { text: rot }), c, b, secreto ? h('span', { class: 'tip', text: 'Aparece só agora. Guarde antes de fechar.' }) : null);
-      }
-      function mostra(s) {
-        st.textContent = s.ativo ? 'Acesso ativo (token terminando em …' + s.final + ')' + (s.ultimo_uso ? '; último uso em ' + new Date(s.ultimo_uso).toLocaleString('pt-BR') + '.' : '; ainda não usado.') : 'Nenhum acesso ativo.';
-        gera.textContent = s.ativo ? 'Gerar token novo' : 'Gerar acesso'; rv.hidden = !s.ativo;
-      }
-      function api(acao) { return window.Plataforma.api('/api/saude?modo=dados-chave', { acao: acao }); }
-      if (window.Plataforma) api('status').then(mostra).catch(function () { st.textContent = 'Não consegui conferir agora.'; }); else st.textContent = 'Disponível no app instalado.';
-      gera.addEventListener('click', function () {
-        if (gera.textContent === 'Gerar token novo' && !gera.dataset.ok) { gera.dataset.ok = '1'; gera.textContent = 'Confirmar: o token antigo para de funcionar'; return; }
-        delete gera.dataset.ok; gera.disabled = true;
-        api('gerar').then(function (r) {
-          mostra(r); out.hidden = false; out.textContent = '';
-          out.appendChild(linha('Token', r.token, true));
-          out.appendChild(linha('Esquema (URL)', location.origin + '/openapi-peleja.json'));
-        }).catch(function (e) { st.textContent = e.message || 'Não consegui gerar.'; }).then(function () { gera.disabled = false; });
-      });
-      rv.addEventListener('click', function () {
-        if (!rv.dataset.ok) { rv.dataset.ok = '1'; rv.textContent = 'Confirmar: revogar'; return; }
-        delete rv.dataset.ok; rv.textContent = 'Revogar acesso';
-        api('revogar').then(function (r) { mostra(r); out.hidden = true; out.textContent = ''; });
-      });
-      return h('div', { class: 'cfg-con' }, h('b', { text: 'Acesso para outra IA (ChatGPT)' }),
-        h('span', { class: 'tip', text: 'Opcional. Libera a leitura dos seus registros (refeições, treinos, corridas, peso e medidas) para um GPT seu no ChatGPT fazer análises. Só leitura e só os seus dados. Dá para revogar quando quiser.' }),
-        st, gera, out, rv,
-        h('details', { class: 'mais' }, h('summary', { text: 'Como configurar no ChatGPT' }),
-          h('ol', { class: 'fi-passos' },
-            h('li', { text: 'Toque em Gerar acesso e copie o token.' }),
-            h('li', { text: 'No ChatGPT (no computador), abra Explorar GPTs › Criar, e na aba Configurar toque em Criar nova ação.' }),
-            h('li', { text: 'Em Autenticação, escolha Chave de API, tipo Bearer, e cole o token.' }),
-            h('li', { text: 'Em Esquema, toque em Importar de URL e cole o endereço do esquema (copie acima, depois de gerar).' }),
-            h('li', { text: 'Em Política de privacidade, use o endereço dos termos do Peleja: ' + location.origin + '/termos.html' }),
-            h('li', { text: 'Salve o GPT como "Somente eu" e peça, por exemplo: "Analise minhas refeições e treinos das últimas 4 semanas".' })),
-          h('p', { class: 'tip', text: 'Quem tiver o token lê os seus dados. Não compartilhe o GPT nem o token; se vazar, gere um novo ou revogue.' })));
+        secChave());
     }
     function secChave() {
       var st = h('span', { class: 'tip', id: 'cf-ia-st', text: 'Conferindo…' }), campo = h('input', { type: 'password', id: 'cf-ia', autocomplete: 'off', placeholder: 'sk-ant-…', 'aria-label': 'Chave de IA' });
