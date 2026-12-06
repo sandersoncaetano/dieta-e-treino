@@ -190,7 +190,59 @@ async function recebe(uid, p) {
   return { registros: linhas.length, composicao: dias.length, dias: diasR.length, atividades: ativ };
 }
 
+// ---------- Leitura dos dados por outra IA (ex.: ChatGPT) ----------
+//  GET /api/dados?colecoes=refeicoes,treinos&desde=AAAA-MM-DD&ate=AAAA-MM-DD  (Authorization: Bearer <token>)
+//  GET/POST/DELETE /api/saude?modo=dados-chave (com login) → estado / gera token novo / revoga
+// Só leitura, só os dados da própria pessoa, token guardado como hash.
+const LIBERADAS = ['refeicoes', 'receitas', 'alimentos', 'agua', 'treinos', 'cargas', 'strava', 'cardio', 'peso', 'composicao', 'medidas', 'saude_dia', 'dias', 'fechamentos', 'semanas', 'treinador', 'analises', 'lombar', 'descansos', 'perfil'];
+const POR_DATA = new Set(['refeicoes', 'agua', 'treinos', 'strava', 'cardio', 'peso', 'composicao', 'medidas', 'saude_dia', 'dias', 'fechamentos', 'analises', 'lombar', 'descansos']);
+const hashDe = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+const dataOk = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+function limpa(c, v) {
+  if (!v || typeof v !== 'object') return v;
+  const o = { ...v };
+  for (const k of Object.keys(o)) if (/foto|imagem|img|base64|^_/.test(k) || (typeof o[k] === 'string' && o[k].length > 4000)) delete o[k];
+  if (c === 'perfil') { delete o.email; delete o.chave; }
+  return o;
+}
+async function dados(req, res) {
+  const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') || String(req.headers['x-api-key'] || '');
+  if (!tok) return responde(res, 401, { erro: 'Envie o token no cabeçalho Authorization: Bearer <token>' });
+  const [t] = await banco('dados_tokens?select=user_id&hash=eq.' + hashDe(tok));
+  if (!t) return responde(res, 401, { erro: 'Token inválido ou revogado' });
+  const q = req.query || {};
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO }).format(new Date());
+  const ate = dataOk(q.ate) ? q.ate : hoje;
+  const desde = dataOk(q.desde) ? q.desde : new Date(Date.parse(ate) - 29 * 864e5).toISOString().slice(0, 10);
+  const pedidas = String(q.colecoes || 'refeicoes,treinos,strava,cardio,peso,composicao,medidas,saude_dia,fechamentos').split(',').map((x) => x.trim()).filter((x) => LIBERADAS.includes(x));
+  if (!pedidas.length) return responde(res, 400, { erro: 'Coleções disponíveis: ' + LIBERADAS.join(', ') });
+  const out = {};
+  for (const c of pedidas) {
+    let url = 'docs?select=id,data&user_id=eq.' + t.user_id + '&colecao=eq.' + c + '&order=id.asc&limit=2000';
+    if (POR_DATA.has(c)) url += '&data->>data=gte.' + desde + '&data->>data=lte.' + ate;
+    const rows = await banco(url);
+    out[c] = (rows || []).map((r) => ({ id: r.id, ...limpa(c, r.data) }));
+  }
+  await banco('dados_tokens?user_id=eq.' + t.user_id, { method: 'PATCH', body: JSON.stringify({ ultimo_uso: new Date().toISOString() }), headers: { Prefer: 'return=minimal' } });
+  res.setHeader('Cache-Control', 'no-store');
+  return responde(res, 200, { periodo: { desde, ate }, fuso: FUSO, unidades: 'kcal, gramas, kg, km, minutos; pace em segundos por km', colecoes: out });
+}
+async function dadosChave(req, res) {
+  const u = await usuario(req), acao = req.method === 'POST' ? ((await corpo(req)).acao || 'status') : 'status';
+  if (acao === 'revogar') { await banco('dados_tokens?user_id=eq.' + u.id, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); return responde(res, 200, { ativo: false }); }
+  if (acao === 'gerar') {
+    const token = 'pel_' + crypto.randomBytes(24).toString('base64url');
+    await banco('dados_tokens?on_conflict=user_id', { method: 'POST', body: JSON.stringify({ user_id: u.id, hash: hashDe(token), final: token.slice(-4), criado: new Date().toISOString(), ultimo_uso: null }), headers: { Prefer: 'return=minimal,resolution=merge-duplicates' } });
+    return responde(res, 200, { ativo: true, token, final: token.slice(-4), url: env('APP_URL').replace(/\/$/, '') + '/api/dados' });
+  }
+  const [t] = await banco('dados_tokens?select=final,criado,ultimo_uso&user_id=eq.' + u.id);
+  return responde(res, 200, { ativo: !!t, final: t ? t.final : '', criado: t ? t.criado : null, ultimo_uso: t ? t.ultimo_uso : null, url: env('APP_URL').replace(/\/$/, '') + '/api/dados' });
+}
+
 export default rota(async (req, res) => {
+  const modo = (req.query || {}).modo;
+  if (modo === 'dados') return dados(req, res);
+  if (modo === 'dados-chave') return dadosChave(req, res);
   const chave = req.headers['x-api-key'];
   if (req.method === 'POST' && chave) {
     const r = await banco('saude_tokens?select=user_id&token=eq.' + enc(String(chave)));

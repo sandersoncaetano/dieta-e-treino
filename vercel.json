@@ -26,5 +26,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/dados",
+      "destination": "/api/saude?modo=dados"
+    }
   ]
 }

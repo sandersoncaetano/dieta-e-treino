@@ -82,7 +82,7 @@ export default rota(async (req, res) => {
         if (l.length < 1000) break;
       }
     } catch (e) { console.error('fotos', e.message); }
-    for (const t of ['docs', 'uso_ia', 'strava_cache', 'strava_tokens', 'strava_apps', 'saude_registros', 'saude_tokens', 'push_inscricoes', 'alertas', 'chaves_ia', 'contribuicoes', 'perfis']) {
+    for (const t of ['docs', 'uso_ia', 'strava_cache', 'strava_tokens', 'strava_apps', 'saude_registros', 'saude_tokens', 'push_inscricoes', 'alertas', 'chaves_ia', 'contribuicoes', 'dados_tokens', 'perfis']) {
       await banco(t + '?user_id=eq.' + id, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch((e) => console.error('excluir', t, e.message));
     }
     await authAdmin('users/' + id, { method: 'DELETE' });
