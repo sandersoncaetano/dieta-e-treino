@@ -6712,6 +6712,10 @@ window.MOVES = (function () {
       'Correções informadas pelo usuário depois da refeição, que têm prioridade sobre o relato e sobre a estimativa anterior: ' +
       aj.map(function (a, i) { return (i + 1) + ') ' + a.texto; }).join(' ') + '. ' +
       (temSobra ? 'A última foto enviada mostra o que sobrou no prato e não foi comido: estime o peso e as calorias dessas sobras e desconte do total. ' : '') +
+      'Como aplicar as correções: parta SEMPRE das quantidades do relato (a estimativa anterior pode já conter correções; não some nada a partir dela). ' +
+      'Aplique cada correção uma única vez: "adicionei", "acrescente", "mais", "repeti", "comi mais" = SOMAR a quantidade à do mesmo alimento no relato (ex.: relato 140 g + "adicionei 42 g" = 182 g) ou criar item novo; ' +
+      '"na verdade", "eram", "foi", "corrigindo" = SUBSTITUIR a quantidade; "sobrou", "não comi", "deixei" = SUBTRAIR. Na dúvida entre somar e substituir com "adicionei", some. ' +
+      'Em quantidade, mostre a conta quando somar (ex.: "182 g (140 + 42)"). ' +
       'Se o peso informado puder ser do prato inteiro e não de um só alimento, não conte o mesmo peso duas vezes. ' +
       'Refaça os itens com as quantidades realmente comidas e, em observacao, diga em uma frase o que mudou em relação à estimativa anterior.';
   }
