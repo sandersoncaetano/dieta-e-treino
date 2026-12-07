@@ -2300,6 +2300,8 @@ window.MOVES = (function () {
   function pickDefault() {
     var found = Object.keys(TREINOS).filter(function (k) { return Store.get('treinos', gymDate + '_' + k); });
     if (found.length) { sel = found[0]; return; }
+    // Treino do dia pela agenda da semana (ficha ou semana reorganizada).
+    var td = treinoDoDia(gymDate); if (td) { sel = td; return; }
     // Sábado ou domingo: já abre no treino que faltou na semana, se houver.
     if (diaSemTreino()) {
       var f = treinosFaltando();
