@@ -6689,8 +6689,8 @@ window.MOVES = (function () {
       'Use valores típicos da tabela TACO. ' +
       'Bebidas: use o valor da marca quando houver; cerveja pilsen comum (Heineken, Brahma, Skol, Amstel) tem cerca de 42 kcal, 3,2 g de carboidrato e 0,4 g de proteína por 100 ml (lata 350 ml = 150 kcal; latão 473 ml = 200 kcal); vinho cerca de 85 kcal por 100 ml; destilado cerca de 230 kcal por 100 ml. ' +
       'Se o usuário diz que estava sem balança ou dá só o peso do prato, distribua esse peso entre os alimentos da foto. ' +
-      'Referências deste usuário: whey Black Skull 100% HD, 1 dosador ou scoop de 35 g = 129 kcal e 21 g de proteína. ' +
-      'Café 1 = 1 ovo com óleo borrifado e 40 g de queijo minas padrão = 210 kcal e 15 g de proteína. ' +
+      (PERFIL.legado ? 'Referência deste usuário: whey Black Skull 100% HD, 1 dosador ou scoop de 35 g = 129 kcal e 21 g de proteína. ' : '') +
+      'Inclua só o que está escrito no relato, nas observações ou visível na foto: nunca acrescente alimento que não foi citado. A palavra "café" sozinha é a bebida. ' +
       'Responda somente com um objeto JSON neste formato: ' +
       '{"itens":[{"nome":"texto","quantidade":"texto","kcal":0,"proteina_g":0,"gordura_g":0}],"kcal":0,"proteina_g":0,"gordura_g":0,"carbo_g":0,"observacao":"texto","avaliacao":{"nivel":"bom","texto":"texto"}}. ' +
       'Em observacao, escreva no máximo uma frase em português dizendo o que precisou ser estimado. ' +
