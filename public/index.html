@@ -6665,6 +6665,9 @@ window.MOVES = (function () {
       .sort(function (a, b) { return (a.v.criado || '') < (b.v.criado || '') ? -1 : 1; });
   }
   function contextoLivre(doc, id) {
+    // O histórico de exceções só serve para avaliar exceções. Numa refeição comum, a IA chegou a copiar
+    // alimentos desse histórico (whey e banana de outro dia) para dentro do registro.
+    var ehLazer = doc.tipo === 'sobremesa' || doc.tipo === 'outro' || /cervej|chopp|vinho|drink|sorvete|doce|chocolate|bolo|pizza|hamb[uú]rguer|salgad|refrigerante/i.test(doc.relato || '');
     var dt = new Date(doc.data + 'T12:00:00'), fds = diaFolga(doc.data);
     var ini = new Date(dt); ini.setDate(ini.getDate() - 7);
     var de = Store.day(ini);
@@ -6680,7 +6683,7 @@ window.MOVES = (function () {
       'Se esta refeição for uma exceção de lazer (bebida alcoólica, sobremesa, doce, petisco), avalie pelo orçamento do dia e da semana, e não pelo valor nutricional: ' +
       'não sugira trocas, não sugira beber menos e não cobre proteína dela. ' +
       'Use nivel "bom" se ainda couber na meta do dia, dizendo quanto sobra; "ok" se deixar o dia perto do limite; "atencao" só se passar da meta do dia ou se as exceções da última semana mostrarem que virou rotina, principalmente em dias úteis. ' +
-      'Exceções dos últimos 7 dias, para identificar padrão: ' + (livres.length ? livres.join('; ') : 'nenhuma') + '. ';
+      (ehLazer ? 'Histórico de exceções de OUTROS dias, só para identificar padrão (NÃO fazem parte desta refeição; nunca inclua nada daqui nos itens): ' + (livres.length ? livres.join('; ') : 'nenhuma') + '. ' : '');
   }
   function foodPrompt(doc, id) {
     var dia = mealsOf(doc.data).filter(function (r) { return r.id !== id; });
