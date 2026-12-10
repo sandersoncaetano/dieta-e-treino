@@ -351,6 +351,7 @@ input[type="date"] { height: 46px; }
 .tr-ses:first-of-type { border-top: 0; }
 .dor-aviso { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: .92rem; }
 .ag-box { margin: 10px 0; display: grid; gap: 8px; } .ag-row { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: center; } .ag-row select { min-height: 44px; width: 100%; } .ag-row.hoje .ag-dia { color: var(--accent); font-weight: 700; } .ag-box .link { justify-self: start; } .ag-acoes { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.pi-modo { margin: 8px 0; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
 .tr-dia { font-weight: 800; font-size: .85rem; line-height: 1.2; }
 .tr-dia span { display: block; font-weight: 400; color: var(--muted); }
@@ -965,7 +966,8 @@ input, textarea { padding: 10px 12px; }
 
   <section class="view" id="v-lombar" hidden>
     <button type="button" class="howbtn fi-edita" id="pi-editar" onclick="window.abrePilates && window.abrePilates()">✎ Editar meu pilates</button>
-    <p class="lede">Pilates em casa, duas vezes por semana, em cerca de 20 minutos. Toque nas séries conforme terminar.</p>
+    <div class="durs pi-modo" role="group" aria-label="Tipo de sessão"><button type="button" class="dur" id="pi-modo-c" aria-pressed="true">Pilates completo</button><button type="button" class="dur" id="pi-modo-r" aria-pressed="false">Rotina curta da lombar · 10 min</button></div>
+    <p class="lede" id="pi-lede">Pilates em casa, duas vezes por semana, em cerca de 20 minutos. Toque nas séries conforme terminar.</p>
     <div class="bar"><div class="col">
       <div class="track" role="progressbar" aria-label="Exercícios concluídos" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="track"><i id="fill"></i></div>
       <span class="count" id="count">0 de 6</span>
@@ -1697,7 +1699,20 @@ var Store = (function () {
     if (window.PIL && window.PIL.depois) window.PIL.depois();
   }
   monta(null);
-  window.PIL = { lib: LIB, padrao: { ex: EX, care: CARE }, monta: function (f) { monta(f); window.renderLombar(); }, atual: function () { return CUR; } };
+  /* Rotina curta da lombar (cerca de 10 min): o essencial para fazer quase todo dia, separada do pilates completo. */
+  var CURTA = [
+    { id: 'gato', sets: 1, min: 1, dose: '1 série de 10, devagar' },
+    { id: 'birddog', sets: 2, min: 1, dose: '2 séries de 6 por lado, segurando 5 s' },
+    { id: 'lateral', sets: 2, min: 1, dose: '2 séries de 15 a 20 s por lado', timer: [15] },
+    { id: 'ponte', name: 'Ponte de glúteos', sets: 2, min: 1, dose: '2 séries de 12, sem peso, 2 s no alto' },
+    { id: 'prece', sets: 1, min: 1, dose: '1 série de 30 s' }
+  ];
+  var ULT = null, MODO_CURTO = false;
+  window.PIL = { lib: LIB, padrao: { ex: EX, care: CARE },
+    monta: function (f) { ULT = f; monta(MODO_CURTO ? { ex: CURTA } : f); window.renderLombar(); },
+    curta: function (on) { MODO_CURTO = !!on; monta(MODO_CURTO ? { ex: CURTA } : ULT); window.renderLombar(); },
+    ehCurta: function () { return MODO_CURTO; },
+    atual: function () { return MODO_CURTO && ULT ? { ex: ULT.ex.map(resolve), care: (ULT.care || []).map(resolve) } : MODO_CURTO ? { ex: EX, care: CARE } : CUR; } };
 
   window.renderLombar = function () {
     var d = Store.get('lombar', today);
@@ -2111,6 +2126,17 @@ window.MOVES = (function () {
     }
   }
 
+  /* Pilates completo ou rotina curta: a escolha vale para o dia e fica gravada ao concluir. */
+  function piModo(curta) {
+    if (!window.PIL || window.PIL.ehCurta() === !!curta) return;
+    window.PIL.curta(curta);
+    $('pi-modo-c').setAttribute('aria-pressed', curta ? 'false' : 'true'); $('pi-modo-r').setAttribute('aria-pressed', curta ? 'true' : 'false');
+    $('pi-lede').textContent = curta ? 'Cinco exercícios essenciais para a lombar, cerca de 10 minutos. Dá para fazer quase todo dia; conta como rotina curta, não como pilates incompleto.' : 'Pilates em casa, duas vezes por semana, em cerca de 20 minutos. Toque nas séries conforme terminar.';
+    $('pi-editar').hidden = !!curta;
+  }
+  $('pi-modo-c').addEventListener('click', function () { piModo(false); });
+  $('pi-modo-r').addEventListener('click', function () { piModo(true); });
+  setTimeout(function () { var d0 = Store.get('lombar', today); if (d0 && d0.curta) piModo(true); }, 0);
   /* Lombar: registro do dia */
   var lombDay = today;
   function lombarDoc() { return Store.get('lombar', lombDay) || { data: lombDay, day: lombDay, done: {} }; }
@@ -2129,7 +2155,7 @@ window.MOVES = (function () {
       var d = lombarDoc(); closeTimer(d);
       d.kcal_relogio = num($('lomb-kcal').value);
       if (!d.minutos) d.minutos = num($('lomb-min').value);
-      d.concluida = true; Store.set('lombar', lombDay, d);
+      d.concluida = true; if (window.PIL.ehCurta()) d.curta = true; else delete d.curta; Store.set('lombar', lombDay, d);
       $('lomb-msg').textContent = ''; syncLombarClose(); renderHist(); salvoOk('Pilates concluído');
     }
     $('lomb-done').addEventListener('click', function () {
@@ -4829,7 +4855,7 @@ window.MOVES = (function () {
       treinosOk().forEach(function (r) { if (r.v.data === d) out.push({ t: 'Treino ' + r.v.treino + ': ' + r.v.nome, p: (r.v.minutos ? r.v.minutos + ' min' : '') + (r.v.kcal_relogio ? ' · ' + nInt(r.v.kcal_relogio) + ' kcal' : '') }); });
       sorted('cardio').forEach(function (r) { if (r.v.data === d) out.push({ t: (TIPOS.filter(function (x) { return x[0] === r.v.tipo; })[0] || [0, r.v.tipo])[1], p: clock(r.v.segundos || 0) + (r.v.kcal_relogio ? ' · ' + nInt(r.v.kcal_relogio) + ' kcal' : '') }); });
       var l = Store.get('lombar', d);
-      if (l && lombarOk().indexOf(d) > -1) out.push({ t: 'Pilates', p: (l.minutos ? l.minutos + ' min' : '') + (l.kcal_relogio ? ' · ' + nInt(l.kcal_relogio) + ' kcal' : '') });
+      if (l && lombarOk().indexOf(d) > -1) out.push({ t: l.curta ? 'Rotina da lombar' : 'Pilates', p: (l.minutos ? l.minutos + ' min' : '') + (l.kcal_relogio ? ' · ' + nInt(l.kcal_relogio) + ' kcal' : '') });
     }
     return out;
   }
