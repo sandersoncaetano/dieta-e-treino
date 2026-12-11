@@ -1,6 +1,6 @@
 // Service worker: guarda a página e os arquivos estáticos para abrir rápido e com sinal fraco.
 // Dados e IA sempre vão para a rede.
-const CACHE = 'peleja-v54';
+const CACHE = 'peleja-v55';
 const BASE = ['/', '/index.html', '/plataforma.js', '/manifest.webmanifest', '/icons/app-192.png', '/icons/app-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -25,22 +25,41 @@ self.addEventListener('fetch', (e) => {
 });
 
 // Aviso de descanso vindo do servidor, mesmo com o app em segundo plano.
+// Pergunta à página aberta se ela tocou o alerta. Página congelada (tela bloqueada, segundo plano) não
+// responde a tempo: aí a notificação aparece mesmo assim. Antes, uma página "visível" mas parada
+// fazia o aviso sumir sem som.
+function paginaTocou(c) {
+  return new Promise((ok) => {
+    try {
+      const ch = new MessageChannel(); const t = setTimeout(() => ok(false), 1500);
+      ch.port1.onmessage = (m) => { clearTimeout(t); ok(!!(m.data && m.data.tocou)); };
+      c.postMessage({ tipo: 'alerta' }, [ch.port2]);
+    } catch (x) { ok(false); }
+  });
+}
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: 'Descanso acabou' }; }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
-    // Se o app está aberto na tela, ele mesmo já toca o alerta.
     const vis = cs.filter((c) => c.visibilityState === 'visible');
-    if (vis.length) { vis.forEach((c) => c.postMessage({ tipo: 'alerta' })); return; }
-    return self.registration.showNotification(d.titulo || 'Descanso acabou', {
-      body: d.corpo || 'Hora da próxima série.',
-      tag: d.tag || 'descanso',
-      renotify: true,
-      requireInteraction: false,
-      vibrate: [900, 150, 900, 150, 900],
-      icon: '/icons/app-192.png',
-      badge: '/icons/app-192.png',
-      timestamp: Date.now()
+    return Promise.all(vis.map(paginaTocou)).then((r) => {
+      if (r.some(Boolean)) return;
+      // Cada aviso é uma notificação nova (tag única): o Android costuma silenciar a atualização de uma
+      // notificação que ainda está na barra. As antigas de descanso são fechadas.
+      return self.registration.getNotifications().then((ns) => {
+        ns.forEach((n) => { if (String(n.tag || '').indexOf('descanso') === 0) n.close(); });
+        return self.registration.showNotification(d.titulo || 'Descanso acabou', {
+          body: d.corpo || 'Hora da próxima série.',
+          tag: 'descanso-' + Date.now(),
+          renotify: true,
+          requireInteraction: false,
+          silent: false,
+          vibrate: [900, 150, 900, 150, 900],
+          icon: '/icons/app-192.png',
+          badge: '/icons/app-192.png',
+          timestamp: Date.now()
+        });
+      });
     });
   }));
 });

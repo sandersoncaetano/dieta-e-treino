@@ -1550,7 +1550,10 @@ var Store = (function () {
   }
   // O service worker avisa quando a notificação de descanso chega com o app na tela: toca aqui se ainda não tocou.
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
-    if (e.data && e.data.tipo === 'alerta' && Date.now() - ultimoBeep > 5000) beep();
+    if (!e.data || e.data.tipo !== 'alerta') return;
+    var tocou = document.visibilityState === 'visible';
+    if (tocou && Date.now() - ultimoBeep > 5000) beep();
+    if (e.ports && e.ports[0]) e.ports[0].postMessage({ tocou: tocou });
   });
   function holdScreen() {
     if (navigator.wakeLock && navigator.wakeLock.request) {
