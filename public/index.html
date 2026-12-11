@@ -6997,6 +6997,8 @@ window.MOVES = (function () {
     var meta = metaDia(doc.data), sobra = meta - kOut - tot.kcal, pm = protMeta(doc.data), pDia = pOut + (tot.p || 0);
     var lazer = LAZER.test(doc.relato || '') || (doc.tipo === 'sobremesa' && tot.p < 15);
     var mk = itens.slice().sort(function (a, b) { return b.kcal - a.kcal; })[0], mp = itens.slice().sort(function (a, b) { return b.proteina_g - a.proteina_g; })[0];
+    // Dia com evento marcado (festa, confraternização): exceção prevista. Fala do excesso sem tratar como fracasso.
+    if (sobra < 0 && (eventoDe(doc.data) || feriadoDe(doc.data)) && sobra >= -800) return { nivel: 'atencao', texto: 'Dia de ' + (eventoDe(doc.data) ? 'evento' : 'feriado') + ': o dia fecha ' + nInt(-sobra) + ' kcal acima da meta, dentro do esperado para uma exceção. O que pesa é a semana; amanhã, plano normal, sem compensar.' };
     if (sobra < -300) return { nivel: 'ruim', texto: 'Estourou: com esta refeição o dia passa ' + nInt(-sobra) + ' kcal da meta. O peso maior foi ' + (mk ? mk.nome + ' (' + nInt(mk.kcal) + ' kcal)' : 'o total') + '.' };
     if (sobra < 0) return { nivel: 'atencao', texto: 'Passou ' + nInt(-sobra) + ' kcal da meta do dia; o que mais pesou foi ' + (mk ? mk.nome + ' (' + nInt(mk.kcal) + ' kcal)' : 'o total') + '.' };
     if (pOut < pm.min && pDia >= pm.min) return { nivel: 'otimo', texto: 'Fechou a proteína do dia (' + nInt(pDia) + ' g) sem passar das calorias. Jogada certa.' };
