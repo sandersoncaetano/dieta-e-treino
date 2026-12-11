@@ -1523,19 +1523,34 @@ var Store = (function () {
     try { var v = localStorage.getItem('dt-alerta-vol'); if (v !== null) return Number(v); } catch (e) {}
     return 40;
   }
+  var ultimoBeep = 0;
   function beep(soSom) {
+    ultimoBeep = Date.now();
     if (soSom !== true && navigator.vibrate) { try { navigator.vibrate([900, 150, 900, 150, 900]); } catch (e) {} }
     var vol = alertVol() / 100;
-    if (!audio || !vol) return;
-    [0, .3, .6].forEach(function (d) {
-      try {
-        var o = audio.createOscillator(), g = audio.createGain();
-        o.type = 'square'; o.frequency.value = 1320; g.gain.value = .9 * vol * vol;
-        o.connect(g); g.connect(audio.destination);
-        o.start(audio.currentTime + d); o.stop(audio.currentTime + d + .24);
-      } catch (e) {}
-    });
+    if (!vol) return;
+    prepAudio();
+    if (!audio) return;
+    // O Android suspende o áudio da página (tela apagando, outro app tocando mídia). Tocar com o contexto
+    // suspenso dava som cortado, atrasado ou nenhum: retoma primeiro e só então agenda os bipes.
+    function toca() {
+      var t0 = audio.currentTime + .05;
+      [0, .35, .7].forEach(function (d) {
+        try {
+          var o = audio.createOscillator(), g = audio.createGain();
+          o.type = 'square'; o.frequency.value = 1320; g.gain.value = .9 * vol * vol;
+          o.connect(g); g.connect(audio.destination);
+          o.start(t0 + d); o.stop(t0 + d + .28);
+        } catch (e) {}
+      });
+    }
+    if (audio.state === 'running') toca();
+    else { try { audio.resume().then(toca, toca); } catch (e) { toca(); } }
   }
+  // O service worker avisa quando a notificação de descanso chega com o app na tela: toca aqui se ainda não tocou.
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
+    if (e.data && e.data.tipo === 'alerta' && Date.now() - ultimoBeep > 5000) beep();
+  });
   function holdScreen() {
     if (navigator.wakeLock && navigator.wakeLock.request) {
       navigator.wakeLock.request('screen').then(function (w) { wake = w; }).catch(function () {});
@@ -2012,9 +2027,10 @@ window.MOVES = (function () {
     }
     function tick() {
       var left = Math.ceil((end - Date.now()) / 1000);
-      // Com o app na tela, o alerta toca aqui mesmo; cancela a notificação para não duplicar.
-      if (left <= 4 && document.visibilityState === 'visible' && window.AlertaPush) window.AlertaPush.cancelar();
-      if (left <= 0) { window.Fig.alert(); hide(); return; }
+      // A notificação nunca é cancelada antes da hora: com o app na tela, o service worker não a mostra
+      // e só pede para a página tocar (reserva caso o cronômetro daqui atrase).
+      if (left > 2) window.Fig.prep();
+      if (left <= 0) { var atrasado = Date.now() - end > 4000; if (!atrasado || document.visibilityState === 'visible') window.Fig.alert(); hide(); return; }
       $('rest-time').textContent = clock(left);
     }
     $('rest-add').addEventListener('click', function () { end += 15000; guarda(); tick(); agenda(); });

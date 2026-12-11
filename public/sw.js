@@ -1,6 +1,6 @@
 // Service worker: guarda a página e os arquivos estáticos para abrir rápido e com sinal fraco.
 // Dados e IA sempre vão para a rede.
-const CACHE = 'peleja-v52';
+const CACHE = 'peleja-v53';
 const BASE = ['/', '/index.html', '/plataforma.js', '/manifest.webmanifest', '/icons/app-192.png', '/icons/app-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -30,7 +30,8 @@ self.addEventListener('push', (e) => {
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: 'Descanso acabou' }; }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
     // Se o app está aberto na tela, ele mesmo já toca o alerta.
-    if (cs.some((c) => c.visibilityState === 'visible')) return;
+    const vis = cs.filter((c) => c.visibilityState === 'visible');
+    if (vis.length) { vis.forEach((c) => c.postMessage({ tipo: 'alerta' })); return; }
     return self.registration.showNotification(d.titulo || 'Descanso acabou', {
       body: d.corpo || 'Hora da próxima série.',
       tag: d.tag || 'descanso',
