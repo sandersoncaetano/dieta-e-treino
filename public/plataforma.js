@@ -640,7 +640,7 @@
       if (a && a.id) cancelaId(a.id);
     }
   };
-  function cancelaId(id) { cliente().then(function (sb) { return sb.from('alertas').delete().eq('id', id); }).catch(function () {}); }
+  function cancelaId(id) { cliente().then(function (sb) { return sb.from('alertas').delete().eq('id', id).is('enviado_em', null); }).catch(function () {}); }
 
   var servicos = null;
   function prontos() {

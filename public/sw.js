@@ -1,6 +1,6 @@
 // Service worker: guarda a página e os arquivos estáticos para abrir rápido e com sinal fraco.
 // Dados e IA sempre vão para a rede.
-const CACHE = 'peleja-v57';
+const CACHE = 'peleja-v58';
 const BASE = ['/', '/index.html', '/plataforma.js', '/manifest.webmanifest', '/icons/app-192.png', '/icons/app-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -42,8 +42,9 @@ self.addEventListener('push', (e) => {
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: 'Descanso acabou' }; }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
     const vis = cs.filter((c) => c.visibilityState === 'visible');
+    const ack = (r) => d.id ? fetch('/api/push-enviar?ack=' + d.id + '&r=' + r).catch(() => {}) : null;
     return Promise.all(vis.map(paginaTocou)).then((r) => {
-      if (r.some(Boolean)) return;
+      if (r.some(Boolean)) return ack('pagina');
       // Cada aviso é uma notificação nova (tag única): o Android costuma silenciar a atualização de uma
       // notificação que ainda está na barra. As antigas de descanso são fechadas.
       return self.registration.getNotifications().then((ns) => {
@@ -58,7 +59,7 @@ self.addEventListener('push', (e) => {
           icon: '/icons/app-192.png',
           badge: '/icons/app-192.png',
           timestamp: Date.now()
-        });
+        }).then(() => ack('notificacao'), () => ack('erro'));
       });
     });
   }));
