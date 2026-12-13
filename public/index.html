@@ -8139,10 +8139,28 @@ window.MOVES = (function () {
     ['fibra', 'Fibras', 'g', 5, 30, null], ['ca', 'Cálcio', 'mg', 6, 1000, 2500], ['mg', 'Magnésio', 'mg', 7, 420, null], ['fe', 'Ferro', 'mg', 8, 8, 45],
     ['k', 'Potássio', 'mg', 10, 3400, null], ['zn', 'Zinco', 'mg', 11, 11, 40], ['vitc', 'Vitamina C', 'mg', 12, 90, 2000], ['vita', 'Vitamina A', 'µg', 13, 900, 3000],
     ['b1', 'Vitamina B1', 'mg', 14, 1.2, null], ['b2', 'Vitamina B2', 'mg', 15, 1.3, null], ['b6', 'Vitamina B6', 'mg', 16, 1.3, 100], ['b3', 'Niacina (B3)', 'mg', 17, 16, null],
-    ['na', 'Sódio', 'mg', 9, null, 2000]
+    ['na', 'Sódio', 'mg', 9, null, 2000],
+    ['vitd', 'Vitamina D', 'µg', -1, 15, 100], ['b12', 'Vitamina B12', 'µg', -1, 2.4, null], ['fol', 'Folato', 'µg', -1, 400, null]
   ];
+  /* Vitamina D, B12 e folato (a TACO não traz): valores por 100 g de referência (USDA FoodData Central;
+     farinha de trigo e derivados com ácido fólico obrigatório no Brasil). Primeira regra que casar com o nome vale. */
+  var MICRO_DBF = [
+    [/figado/, 1.2, 70, 250], [/sardinha/, 4.8, 8.9, 10], [/salmao/, 11, 3.2, 25], [/atum/, 1.7, 2.5, 4], [/tilapia|merluza|pescada|peixe|bacalhau/, 3, 1.8, 8], [/camarao/, 0, 1.1, 18],
+    [/\bovos?\b|omelete|gema/, 2, 1.1, 44], [/mussarela|muçarela|mucarela|parmesao|prato\b/, 0.4, 2.3, 7], [/queijo|requeijao|ricota|cottage/, 0.2, 0.9, 10],
+    [/leite|iogurte|coalhada/, 0.1, 0.45, 5], [/manteiga/, 1.5, 0.2, 3], [/linguica|calabresa|salsicha|presunto|bacon|mortadela/, 0.6, 0.8, 2],
+    [/carne|bovin|alcatra|patinho|contra\s*-?\s*file|picanha|maminha|acem|cupim|fraldinha|costela|churrasco|hamburguer|almondega|mignon/, 0.1, 2.5, 8],
+    [/porco|suino|lombo|pernil/, 0.5, 0.6, 2], [/frango|galinha|peru\b/, 0.1, 0.3, 4],
+    [/feijao|lentilha|grao de bico|ervilha/, 0, 0, 120], [/amendoim/, 0, 0, 240], [/brocolis|espinafre|aspargo/, 0, 0, 110], [/couve|alface|rucula|agriao/, 0, 0, 50], [/beterraba/, 0, 0, 80],
+    [/abacate/, 0, 0, 81], [/mamao|manga|laranja|morango|kiwi/, 0, 0, 35], [/banana/, 0, 0, 20], [/tomate|cenoura|abobrinha|pepino|chuchu/, 0, 0, 18],
+    [/\bpao\b|macarrao|espaguete|massa|pizza|bolo|biscoito|bolacha|torrada|farinha de trigo/, 0, 0, 90], [/cogumelo/, 0.2, 0, 17], [/cerveja|chopp/, 0, 0, 6]
+  ];
+  function microDbf(nome) {
+    var n = String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    for (var i = 0; i < MICRO_DBF.length; i++) if (MICRO_DBF[i][0].test(n)) return MICRO_DBF[i];
+    return null;
+  }
   function microSemana(ate) {
-    var ini = addDias(ate, -6), dias = {}, kTot = 0, kOk = 0, soma = MICRO_REF.map(function () { return 0; });
+    var NB = MICRO_REF.filter(function (m) { return m[3] >= 0; }).length, ini = addDias(ate, -6), dias = {}, kTot = 0, kOk = 0, soma = MICRO_REF.slice(0, NB).map(function () { return 0; }), dbf = [0, 0, 0];
     sorted('refeicoes').forEach(function (r) {
       if (r.v.data < ini || r.v.data > ate) return; dias[r.v.data] = 1;
       microItens(r.v).forEach(function (x) {
@@ -8153,11 +8171,12 @@ window.MOVES = (function () {
         // Peso informado mas densidade muito diferente da TACO (ex.: macarrão cozido x cru na tabela): usa as calorias.
         if (q && k > 20 && t.v[1] > 5 && Math.abs(k * 100 / g - t.v[1]) / t.v[1] > 0.5) g = k * 100 / t.v[1];
         if (!g) return; kOk += k;
-        MICRO_REF.forEach(function (m, i) { soma[i] += (t.v[m[3]] || 0) * g / 100; });
+        MICRO_REF.slice(0, NB).forEach(function (m, i) { soma[i] += (t.v[m[3]] || 0) * g / 100; });
+        var e = microDbf(x.nome); if (e) { dbf[0] += e[1] * g / 100; dbf[1] += e[2] * g / 100; dbf[2] += e[3] * g / 100; }
       });
     });
     var n = Object.keys(dias).length;
-    return { n: n, cob: kTot ? kOk / kTot : 0, media: soma.map(function (v) { return n ? v / n : 0; }) };
+    return { n: n, cob: kTot ? kOk / kTot : 0, media: soma.map(function (v) { return n ? v / n : 0; }).concat(dbf.map(function (v) { return n ? v / n : 0; })) };
   }
   function microBox(d) {
     var det = h('details', { class: 'mais micro' }, h('summary', { text: '🥦 Vitaminas e minerais (média dos últimos 7 dias)' }));
@@ -8180,7 +8199,7 @@ window.MOVES = (function () {
         });
         corpo.appendChild(h('p', { class: 'tip', text: (faltas.length ? 'Abaixo da referência: ' + faltas.join(', ') + '. ' : 'Nada abaixo da referência. ') + (altos.length ? 'Acima do limite: ' + altos.join(', ') + '.' : '') }));
         corpo.appendChild(tb);
-        corpo.appendChild(h('p', { class: 'tip', text: r.n + ' dia(s) com registro; ' + Math.round(r.cob * 100) + '% das calorias foram ligadas a alimentos da tabela TACO (o resto, como whey e industrializados, fica de fora e pode puxar os números para baixo). Referências para homem adulto. A TACO não traz vitamina D, B12 e folato, e o sódio não inclui o sal de cozinha adicionado. Use como orientação, não como diagnóstico.' }));
+        corpo.appendChild(h('p', { class: 'tip', text: r.n + ' dia(s) com registro; ' + Math.round(r.cob * 100) + '% das calorias foram ligadas a alimentos da tabela TACO (o resto, como whey e industrializados, fica de fora e pode puxar os números para baixo). Referências para homem adulto. Vitamina D, B12 e folato vêm de uma tabela complementar (USDA); a vitamina D da comida costuma ficar baixa mesmo, porque a maior parte vem do sol e de suplemento. O sódio não inclui o sal de cozinha adicionado. Use como orientação, não como diagnóstico.' }));
       }).catch(function () { corpo.textContent = 'Não consegui carregar a tabela agora.'; });
     });
     return det;
