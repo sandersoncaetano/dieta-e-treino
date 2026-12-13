@@ -352,6 +352,7 @@ input[type="date"] { height: 46px; }
 .dor-aviso { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: .92rem; }
 .ag-box { margin: 10px 0; display: grid; gap: 8px; } .ag-row { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: center; } .ag-row select { min-height: 44px; width: 100%; } .ag-row.hoje .ag-dia { color: var(--accent); font-weight: 700; } .ag-box .link { justify-self: start; } .ag-acoes { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .pi-modo { margin: 8px 0; }
+.micro-tab { display: grid; gap: 4px; } .micro-l { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r s'; gap: 0 8px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .micro-l span { grid-area: n; } .micro-l b { grid-area: v; text-align: right; } .micro-l small { grid-area: r; color: var(--muted); } .micro-l i { grid-area: s; font-style: normal; text-align: right; font-size: .85rem; } .micro-l.baixo i { color: var(--amber, #f2b84b); } .micro-l.alto i { color: var(--stop, #f26b6b); } .micro-l.ok i { color: var(--accent); }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
 .tr-dia { font-weight: 800; font-size: .85rem; line-height: 1.2; }
 .tr-dia span { display: block; font-weight: 400; color: var(--muted); }
@@ -8082,6 +8083,107 @@ window.MOVES = (function () {
     var from = Store.day(mon), wk = 0, days = {};
     sorted('refeicoes').forEach(function (r) { if (r.v.data >= from) { wk += r.v.kcal || 0; days[r.v.data] = 1; } });
     box.appendChild(h('p', { class: 'tip', text: 'Semana: ' + nInt(wk) + ' de 15.600 kcal, com ' + Object.keys(days).length + ' dia(s) registrado(s).' }));
+    box.appendChild(microBox(foodDate));
+  }
+  /* Vitaminas e minerais: cruza os itens das refeições com a tabela TACO (carregada só quando abre).
+     Cada item é ligado ao alimento da TACO de nome mais parecido; o peso vem da quantidade em g/ml
+     ou, sem ela, das calorias do item divididas pelas calorias do alimento na TACO. */
+  var TACO = null, TACO_P = null, TACO_IDF = {};
+  function tacoCarrega() {
+    if (TACO_P) return TACO_P;
+    TACO_P = fetch('/taco.json').then(function (r) { return r.json(); }).then(function (j) {
+      TACO = j.itens.map(function (x) { var t = microTok(x[0]); return { v: x, tk: t, head: t[0] }; });
+      var df = {}; TACO.forEach(function (t) { t.tk.forEach(function (w) { df[w] = (df[w] || 0) + 1; }); });
+      TACO_IDF = {}; Object.keys(df).forEach(function (w) { TACO_IDF[w] = Math.log(1 + TACO.length / df[w]); });
+      return TACO;
+    });
+    TACO_P.catch(function () { TACO_P = null; });
+    return TACO_P;
+  }
+  var MICRO_STOP = { de: 1, da: 1, do: 1, das: 1, dos: 1, com: 1, e: 1, em: 1, a: 1, o: 1, sem: 1, tipo: 1, receita: 1, porcao: 1, unidade: 1, natural: 1, caseiro: 1, caseira: 1 };
+  function microTok(txt) {
+    return String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]+/g, ' ').split(/\s+/)
+      .filter(function (w) { return w.length > 1 && !MICRO_STOP[w]; }).map(function (w) { return w.length > 4 ? w.replace(/(oes|aes)$/, 'ao').replace(/s$/, '') : w; });
+  }
+  var MICRO_ALIAS = [[/contra\s*-?\s*file|alcatra|patinho|maminha|picanha|file mignon|mignon|acem|cupim|fraldinha|costela|musculo|carne moida|churrasco|almondega|hamburguer/, 'carne bovina '], [/porco|suino|lombo|pernil|toscana/, 'porco '],
+    [/chopp|chope/, 'cerveja pilsen '], [/pao de forma/, 'pao trigo forma '], [/requeijao/, 'queijo requeijao '], [/\bovos?\b|omelete/, 'ovo galinha inteiro '], [/espaguete|macarrao|massa|penne|lasanha/, 'macarrao trigo '],
+    [/coca|refrigerante/, 'refrigerante cola '], [/pure de batata/, 'batata pure '], [/frango|galinha desfiad/, 'frango ']];
+  function tacoAcha(nome) {
+    var n = String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    MICRO_ALIAS.forEach(function (a) { if (a[0].test(n)) n = a[1] + n; });
+    var it = microTok(n), set = {}; it.forEach(function (w) { set[w] = 1; });
+    if (set.porco) { delete set.carne; delete set.bovina; }
+    var best = null, bs = 0;
+    TACO.forEach(function (t) {
+      if (!set[t.head]) return;
+      // Peso por raridade: casar "patinho" vale mais que casar "cozido"; palavra da TACO que o item não tem (ex.: "língua") pesa contra.
+      var tot = 0, ok = 0; t.tk.forEach(function (w) { var p = TACO_IDF[w] || 1; tot += p; if (set[w]) ok += p; });
+      var sc = (tot ? ok / tot : 0) + (t.head === it[0] ? 0.3 : 0);
+      if (sc > bs + 1e-9 || (Math.abs(sc - bs) < 1e-9 && best && t.tk.length < best.tk.length)) { bs = sc; best = t; }
+    });
+    return bs >= (it.length <= 1 ? 0.3 : 0.6) ? best : null;
+  }
+  function microItens(r) {
+    // Receita: abre nos ingredientes da receita, na proporção do que foi comido.
+    var out = [];
+    (r.itens || []).forEach(function (x) {
+      if (/^Receita:/.test(x.nome || '') && r.receita && r.receita.id) {
+        var rc = Store.get('receitas', r.receita.id), tot = rc && rc.total && rc.total.kcal;
+        if (rc && tot && rc.itens) { var f = (x.kcal || 0) / tot; rc.itens.forEach(function (y) { out.push({ nome: y.nome, quantidade: '', kcal: (y.kcal || 0) * f }); }); return; }
+      }
+      out.push(x);
+    });
+    return out;
+  }
+  var MICRO_REF = [
+    ['fibra', 'Fibras', 'g', 5, 30, null], ['ca', 'Cálcio', 'mg', 6, 1000, 2500], ['mg', 'Magnésio', 'mg', 7, 420, null], ['fe', 'Ferro', 'mg', 8, 8, 45],
+    ['k', 'Potássio', 'mg', 10, 3400, null], ['zn', 'Zinco', 'mg', 11, 11, 40], ['vitc', 'Vitamina C', 'mg', 12, 90, 2000], ['vita', 'Vitamina A', 'µg', 13, 900, 3000],
+    ['b1', 'Vitamina B1', 'mg', 14, 1.2, null], ['b2', 'Vitamina B2', 'mg', 15, 1.3, null], ['b6', 'Vitamina B6', 'mg', 16, 1.3, 100], ['b3', 'Niacina (B3)', 'mg', 17, 16, null],
+    ['na', 'Sódio', 'mg', 9, null, 2000]
+  ];
+  function microSemana(ate) {
+    var ini = addDias(ate, -6), dias = {}, kTot = 0, kOk = 0, soma = MICRO_REF.map(function () { return 0; });
+    sorted('refeicoes').forEach(function (r) {
+      if (r.v.data < ini || r.v.data > ate) return; dias[r.v.data] = 1;
+      microItens(r.v).forEach(function (x) {
+        var k = Number(x.kcal) || 0; kTot += k;
+        var t = tacoAcha(x.nome); if (!t) return;
+        var q = String(x.quantidade || '').match(/(\d+(?:[.,]\d+)?)\s*(g|ml)\b/i), g = q ? Number(q[1].replace(',', '.')) : (t.v[1] > 5 && k ? k * 100 / t.v[1] : 0);
+        if (q && /\(\s*\d+\s*(g|ml)/i.test(x.quantidade)) { var q2 = x.quantidade.match(/\((\d+)\s*(g|ml)/i); g = Number(q2[1]); }
+        // Peso informado mas densidade muito diferente da TACO (ex.: macarrão cozido x cru na tabela): usa as calorias.
+        if (q && k > 20 && t.v[1] > 5 && Math.abs(k * 100 / g - t.v[1]) / t.v[1] > 0.5) g = k * 100 / t.v[1];
+        if (!g) return; kOk += k;
+        MICRO_REF.forEach(function (m, i) { soma[i] += (t.v[m[3]] || 0) * g / 100; });
+      });
+    });
+    var n = Object.keys(dias).length;
+    return { n: n, cob: kTot ? kOk / kTot : 0, media: soma.map(function (v) { return n ? v / n : 0; }) };
+  }
+  function microBox(d) {
+    var det = h('details', { class: 'mais micro' }, h('summary', { text: '🥦 Vitaminas e minerais (média dos últimos 7 dias)' }));
+    var corpo = h('div', { class: 'micro-corpo' }, h('p', { class: 'tip', text: 'Calculando…' }));
+    det.appendChild(corpo);
+    det.addEventListener('toggle', function () {
+      if (!det.open || det.dataset.ok) return;
+      tacoCarrega().then(function () {
+        det.dataset.ok = '1';
+        var r = microSemana(d); corpo.textContent = '';
+        if (!r.n) { corpo.appendChild(h('p', { class: 'tip', text: 'Sem refeições nos últimos 7 dias.' })); return; }
+        var tb = h('div', { class: 'micro-tab' }), faltas = [], altos = [];
+        MICRO_REF.forEach(function (m, i) {
+          var v = r.media[i], st, cl;
+          if (m[5] && v > m[5]) { st = 'Acima'; cl = 'alto'; altos.push(m[1]); }
+          else if (m[4] && v < m[4] * 0.7) { st = 'Baixo'; cl = 'baixo'; faltas.push(m[1]); }
+          else { st = 'Ok'; cl = 'ok'; }
+          var ref = m[4] ? (m[0] === 'fibra' ? '≥ ' : '') + fmtN(m[4], m[4] < 10 ? 1 : 0) : '≤ ' + fmtN(m[5], 0);
+          tb.appendChild(h('div', { class: 'micro-l ' + cl }, h('span', { text: m[1] }), h('b', { text: fmtN(v, v < 10 ? 1 : 0) + ' ' + m[2] }), h('small', { text: 'ref. ' + ref }), h('i', { text: st })));
+        });
+        corpo.appendChild(h('p', { class: 'tip', text: (faltas.length ? 'Abaixo da referência: ' + faltas.join(', ') + '. ' : 'Nada abaixo da referência. ') + (altos.length ? 'Acima do limite: ' + altos.join(', ') + '.' : '') }));
+        corpo.appendChild(tb);
+        corpo.appendChild(h('p', { class: 'tip', text: r.n + ' dia(s) com registro; ' + Math.round(r.cob * 100) + '% das calorias foram ligadas a alimentos da tabela TACO (o resto, como whey e industrializados, fica de fora e pode puxar os números para baixo). Referências para homem adulto. A TACO não traz vitamina D, B12 e folato, e o sódio não inclui o sal de cozinha adicionado. Use como orientação, não como diagnóstico.' }));
+      }).catch(function () { corpo.textContent = 'Não consegui carregar a tabela agora.'; });
+    });
+    return det;
   }
   /* Água: registro por recipiente, com meta pelo peso */
   var AGUA_REC0 = [
