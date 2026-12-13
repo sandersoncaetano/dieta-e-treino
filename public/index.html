@@ -742,6 +742,11 @@ input, textarea { padding: 10px 12px; }
 .seg button { border-radius: 12px; }
 .howto summary, details > summary { cursor: pointer; }
 .seg button:has(.tab-ic) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 56px; padding: 6px 4px; line-height: 1.1; }
+.dobra-h { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; user-select: none; -webkit-tap-highlight-color: transparent; }
+.dobra-h::after { content: '▾'; font-size: .8em; opacity: .6; transition: transform .15s; }
+.dobra-h[aria-expanded="false"]::after { transform: rotate(-90deg); }
+.dobra-fechado > :not(.dobra-h):not(.dobra-cab), .dobra-fechado .dobra-cab > :not(.dobra-h):not(.dobra-cab), .dobra-oc { display: none !important; }
+.dobra-fechado { padding-bottom: 12px; } .dobra-fechado > .dobra-h { margin-bottom: 0; }
 .tab-ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .seg-ana button span { font-size: .8rem; }
 /* Cores de alerta: âmbar para avisos de desempenho e dieta; vermelho só para segurança, em tom discreto */
@@ -9689,6 +9694,49 @@ window.MOVES = (function () {
 
   /* Abas */
   var VIEWS = ['academia', 'cardio', 'refeicoes', 'lombar', 'planos', 'peso', 'historico', 'desempenho', 'receitas'];
+  /* Seções recolhíveis: em todas as abas menos Academia e Pilates, cada bloco com título abre e fecha
+     ao tocar no título. A primeira seção de cada aba (e as do dia a dia) começam abertas; a escolha fica salva. */
+  var DOBRA_VIEWS = ['v-cardio', 'v-receitas', 'v-peso', 'v-refeicoes', 'v-planos', 'v-desempenho', 'v-historico'];
+  var DOBRA_ABERTO = ['Nova refeição', 'Refeições do dia'], dobraEst = {};
+  try { dobraEst = JSON.parse(localStorage.getItem('peleja-dobra') || '{}') || {}; } catch (e) {}
+  function dobraTit(h2) { return (h2.firstChild && h2.firstChild.nodeType === 3 ? h2.firstChild.nodeValue : h2.textContent).replace(/\s+/g, ' ').trim(); }
+  function dobraAplica() {
+    DOBRA_VIEWS.forEach(function (vid) {
+      var v = document.getElementById(vid); if (!v) return;
+      var raizes = [v].concat(Array.prototype.slice.call(v.querySelectorAll(':scope > [role="tabpanel"]')));
+      raizes.forEach(function (r) {
+        var primeiro = true;
+        Array.prototype.forEach.call(r.children, function (el) {
+          // Título direto do bloco ou até dois níveis abaixo (cabeçalho de gráfico, do treinador, do calendário).
+          var h2 = null, cab = [];
+          if (el.tagName === 'H2') h2 = el;
+          else if (!el.hidden) for (var a = el.firstElementChild, lv = 0; a && lv < 3; a = a.firstElementChild, lv++) { if (a.tagName === 'H2') { h2 = a; break; } cab.push(a); }
+          if (!h2) return;
+          cab.forEach(function (c) { c.classList.add('dobra-cab'); });
+          var key = vid + '|' + (el !== h2 && el.id ? el.id : dobraTit(h2).slice(0, 40));
+          var fechado = key in dobraEst ? dobraEst[key] : !(primeiro || DOBRA_ABERTO.indexOf(dobraTit(h2)) >= 0);
+          primeiro = false;
+          h2.classList.add('dobra-h'); h2.dataset.dobra = key; h2.setAttribute('role', 'button'); h2.tabIndex = 0;
+          h2.setAttribute('aria-expanded', fechado ? 'false' : 'true');
+          if (el !== h2) { el.classList.toggle('dobra-fechado', fechado); return; }
+          for (var n = h2.nextElementSibling; n; n = n.nextElementSibling) {
+            if (n.tagName === 'H2' || n.tagName === 'DETAILS' || (n.firstElementChild && n.firstElementChild.tagName === 'H2')) break;
+            n.classList.toggle('dobra-oc', fechado);
+          }
+        });
+      });
+    });
+  }
+  function dobraClique(e) {
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    var h2 = e.target.closest && e.target.closest('.dobra-h'); if (!h2 || e.target.closest('button, a, input, select') && e.target.closest('button, a, input, select') !== h2) return;
+    e.preventDefault();
+    dobraEst[h2.dataset.dobra] = h2.getAttribute('aria-expanded') === 'true';
+    try { localStorage.setItem('peleja-dobra', JSON.stringify(dobraEst)); } catch (er) {}
+    dobraAplica();
+  }
+  document.addEventListener('click', dobraClique); document.addEventListener('keydown', dobraClique);
+  try { new MutationObserver(dobraAplica).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   function show() {
     var v = (location.hash || '').slice(1);
     if (VIEWS.indexOf(v) < 0) v = 'academia';
