@@ -353,6 +353,7 @@ input[type="date"] { height: 46px; }
 .ag-box { margin: 10px 0; display: grid; gap: 8px; } .ag-row { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: center; } .ag-row select { min-height: 44px; width: 100%; } .ag-row.hoje .ag-dia { color: var(--accent); font-weight: 700; } .ag-box .link { justify-self: start; } .ag-acoes { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .pi-modo { margin: 8px 0; }
 .micro-tab { display: grid; gap: 4px; } .micro-l { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r s'; gap: 0 8px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .micro-l span { grid-area: n; } .micro-l b { grid-area: v; text-align: right; } .micro-l small { grid-area: r; color: var(--muted); } .micro-l i { grid-area: s; font-style: normal; text-align: right; font-size: .85rem; } .micro-l.baixo i { color: var(--amber, #f2b84b); } .micro-l.alto i { color: var(--stop, #f26b6b); } .micro-l.ok i { color: var(--accent); }
+.exa-lista { display: grid; gap: 2px; margin-top: 8px; } .exa-m summary { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r r'; gap: 0 8px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); cursor: pointer; list-style: none; } .exa-m summary::-webkit-details-marker { display: none; } .exa-m summary span { grid-area: n; } .exa-m summary b { grid-area: v; text-align: right; } .exa-m summary small { grid-area: r; color: var(--muted); } .exa-m.fora summary b { color: var(--amber, #f2b84b); } .exa-h { margin: 4px 0 8px 16px; color: var(--muted); } .exa-l { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
 .tr-dia { font-weight: 800; font-size: .85rem; line-height: 1.2; }
 .tr-dia span { display: block; font-weight: 400; color: var(--muted); }
@@ -922,6 +923,7 @@ input, textarea { padding: 10px 12px; }
     </section>
     <section class="panel" id="hc-box"></section>
     <section class="panel" id="med-box"></section>
+    <section class="panel" id="exa-box"></section>
   </section>
 
   <section class="view" id="v-refeicoes" hidden>
@@ -1081,7 +1083,7 @@ input, textarea { padding: 10px 12px; }
 
 <script>
 var Store = (function () {
-  var COLLS = ['treinos', 'cardio', 'lombar', 'cargas', 'imagens', 'refeicoes', 'descansos', 'dias', 'peso', 'strava', 'receitas', 'analises', 'medidas', 'composicao', 'saude_dia', 'semanas', 'fechamentos', 'treinador', 'alimentos', 'agua', 'eventos', 'perfil', 'hc_ignorar'];
+  var COLLS = ['treinos', 'cardio', 'lombar', 'cargas', 'imagens', 'refeicoes', 'descansos', 'dias', 'peso', 'strava', 'receitas', 'analises', 'medidas', 'composicao', 'saude_dia', 'semanas', 'fechamentos', 'treinador', 'alimentos', 'agua', 'eventos', 'perfil', 'hc_ignorar', 'exames'];
   var KEY = 'caderno-treino';
   var cache = {}; COLLS.forEach(function (c) { cache[c] = {}; });
   var subs = [], db = null, mode = 'loading';
@@ -7933,7 +7935,90 @@ window.MOVES = (function () {
     var d = h('div', { class: 'g-sep' }); box.appendChild(d);
     grafCintura(d, 'cintura-med');
   }
+  /* Exames de sangue e urina: a IA lê o laudo (foto ou PDF) e o app guarda cada marcador por data,
+     para comparar a evolução. Não interpreta nem diagnostica: mostra valor, referência do laudo e tendência. */
+  function exaPrompt() {
+    return 'Você está lendo um laudo de exame laboratorial (sangue e/ou urina) de um paciente brasileiro. Extraia TODOS os resultados das imagens/PDF. ' +
+      'Responda só com JSON: {"data_coleta":"AAAA-MM-DD","laboratorio":"","itens":[{"nome":"nome como no laudo","chave":"identificador curto em snake_case, sem acento, padronizado (ex.: vitamina_d, vitamina_b12, ferritina, ferro, glicose, hemoglobina_glicada, insulina, colesterol_total, hdl, ldl, nao_hdl, triglicerides, tsh, t4_livre, creatinina, ureia, acido_urico, tgo, tgp, ggt, hemoglobina, hematocrito, leucocitos, plaquetas, pcr, testosterona_total, psa, sodio, potassio, magnesio, calcio, zinco, acido_folico; urina: urina_proteinas, urina_glicose, urina_ph, urina_densidade, urina_hemacias, urina_leucocitos...)","material":"sangue|urina","valor":numero ou null,"texto":"resultado qualitativo, se houver (ex.: negativo)","unidade":"","ref_min":numero ou null,"ref_max":numero ou null,"ref_texto":"faixa de referência como escrita"}]}. ' +
+      'Use ponto como separador decimal no JSON. Não invente itens nem referências; se não estiver legível, deixe null. Não interprete os resultados.';
+  }
+  function exaDaIA(r) {
+    if (!r || !Array.isArray(r.itens) || !r.itens.length) throw new Error('vazio');
+    var dt = /^\d{4}-\d{2}-\d{2}$/.test(r.data_coleta || '') ? r.data_coleta : Store.day();
+    var nz = function (v) { var n = typeof v === 'number' ? v : num(v); return isFinite(n) && v !== null && v !== '' ? n : null; };
+    return { data: dt, laboratorio: String(r.laboratorio || '').slice(0, 80), criado: new Date().toISOString(),
+      itens: r.itens.slice(0, 150).map(function (x) {
+        return { nome: String(x.nome || '').slice(0, 80), chave: String(x.chave || x.nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40),
+          material: x.material === 'urina' ? 'urina' : 'sangue', valor: nz(x.valor), texto: String(x.texto || '').slice(0, 60), unidade: String(x.unidade || '').slice(0, 20),
+          ref_min: nz(x.ref_min), ref_max: nz(x.ref_max), ref_texto: String(x.ref_texto || '').slice(0, 80) };
+      }).filter(function (x) { return x.chave && (x.valor !== null || x.texto); }) };
+  }
+  function exaFora(x) { return x.valor !== null && ((x.ref_min !== null && x.valor < x.ref_min) || (x.ref_max !== null && x.valor > x.ref_max)); }
+  function renderExames() {
+    var box = $('exa-box'); if (!box) return;
+    box.textContent = '';
+    box.appendChild(h('h2', { text: 'Exames de sangue e urina' }));
+    box.appendChild(h('p', { class: 'lede', text: 'Mande a foto ou o PDF do laudo: a IA lê os valores e o app guarda cada resultado por data, para você acompanhar a evolução e levar ao médico.' }));
+    var fi = h('input', { type: 'file', id: 'exa-arq', accept: 'image/*,application/pdf', multiple: '', hidden: '' });
+    var bt = h('button', { type: 'button', class: 'go', id: 'exa-add', text: '+ Adicionar laudo' }), msg = h('p', { class: 'side-note', role: 'status' });
+    bt.addEventListener('click', function () { fi.click(); });
+    fi.addEventListener('change', function () {
+      var arqs = Array.prototype.slice.call(fi.files || []); fi.value = ''; if (!arqs.length) return;
+      if (arqs.some(function (f) { return f.type === 'application/pdf' && f.size > 3e6; })) { msg.textContent = 'O PDF passa de 3 MB. Mande fotos das páginas no lugar.'; return; }
+      bt.disabled = true; msg.textContent = 'Lendo o laudo. Leva uns 20 a 40 segundos…';
+      Store.sample().then(function (sample) {
+        if (!sample) throw new Error('indisponivel');
+        return Promise.all(arqs.map(function (f) { return f.type === 'application/pdf' ? f : shrink(f, 2000, .9).then(toBlob).catch(function () { return f; }); }))
+          .then(function (bs) { return sample.json(exaPrompt(), { modelTier: 'default', cache: false, images: bs }); });
+      }).then(function (r) {
+        var d = exaDaIA(r), id = d.data + '_' + Date.now().toString(36);
+        Store.set('exames', id, d);
+        msg.textContent = '✓ ' + d.itens.length + ' resultado(s) de ' + br(d.data) + (d.laboratorio ? ' (' + d.laboratorio + ')' : '') + '. Confira os valores abaixo.';
+        renderExames(); var m2 = $('exa-box').querySelector('.side-note'); if (m2) m2.textContent = msg.textContent;
+      }).catch(function (e) {
+        msg.textContent = e && e.message === 'indisponivel' ? ('A IA não está disponível agora.' + window.semChave()) : e && e.message === 'vazio' ? 'Não encontrei resultados. Tente uma foto mais nítida, página por página.' : 'Não consegui ler agora. Tente de novo.';
+      }).then(function () { bt.disabled = false; });
+    });
+    box.appendChild(h('div', { class: 'cfg-acoes' }, bt, fi)); box.appendChild(msg);
+    var ex = sorted('exames').slice().sort(function (a, b) { return a.v.data < b.v.data ? -1 : 1; });
+    if (!ex.length) return;
+    // Cada marcador: valores por data (mais recente por último).
+    var mk = {}, ordem = [];
+    ex.forEach(function (e) { (e.v.itens || []).forEach(function (x) { if (!mk[x.chave]) { mk[x.chave] = []; ordem.push(x.chave); } mk[x.chave].push({ d: e.v.data, x: x }); }); });
+    var datas = ex.map(function (e) { return e.v.data; });
+    box.appendChild(h('p', { class: 'tip', text: ex.length + ' laudo(s): ' + datas.map(br).join(', ') + '. Valores fora da faixa de referência do próprio laudo aparecem em destaque. A interpretação é do seu médico.' }));
+    var filtro = h('div', { class: 'durs', role: 'group' }), modo = 'todos';
+    var lista = h('div', { class: 'exa-lista' });
+    function desenha() {
+      lista.textContent = '';
+      ordem.forEach(function (k) {
+        var hs = mk[k], ult = hs[hs.length - 1], ant = hs.length > 1 ? hs[hs.length - 2] : null, x = ult.x;
+        if (modo === 'fora' && !exaFora(x)) return;
+        var val = x.valor !== null ? String(x.valor).replace('.', ',') + ' ' + x.unidade : x.texto;
+        var tend = ant && ant.x.valor !== null && x.valor !== null ? (x.valor > ant.x.valor ? '↑' : x.valor < ant.x.valor ? '↓' : '=') + ' antes ' + String(ant.x.valor).replace('.', ',') + ' (' + br(ant.d) + ')' : '';
+        var det = h('details', { class: 'exa-m' + (exaFora(x) ? ' fora' : '') },
+          h('summary', {}, h('span', { text: x.nome }), h('b', { text: val + (exaFora(x) ? ' ⚠' : '') }), h('small', { text: (x.ref_texto ? 'ref. ' + x.ref_texto : '') + (tend ? (x.ref_texto ? ' · ' : '') + tend : '') })));
+        if (hs.length > 1) { var ul = h('ul', { class: 'exa-h' }); hs.slice().reverse().forEach(function (y) { ul.appendChild(h('li', { text: br(y.d) + ': ' + (y.x.valor !== null ? String(y.x.valor).replace('.', ',') + ' ' + y.x.unidade : y.x.texto) + (exaFora(y.x) ? ' ⚠' : '') })); }); det.appendChild(ul); }
+        lista.appendChild(det);
+      });
+      if (!lista.children.length) lista.appendChild(h('p', { class: 'tip', text: 'Nenhum resultado fora da referência no último laudo de cada marcador.' }));
+    }
+    [['todos', 'Todos'], ['fora', 'Só fora da referência']].forEach(function (o) {
+      var b = h('button', { type: 'button', class: 'dur', 'aria-pressed': o[0] === modo ? 'true' : 'false', text: o[1] });
+      b.addEventListener('click', function () { modo = o[0]; filtro.querySelectorAll('.dur').forEach(function (z) { z.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); desenha(); });
+      filtro.appendChild(b);
+    });
+    box.appendChild(filtro); box.appendChild(lista); desenha();
+    var ger = h('details', { class: 'mais' }, h('summary', { text: 'Laudos guardados' }));
+    ex.slice().reverse().forEach(function (e) {
+      var rm = h('button', { type: 'button', class: 'link', text: 'Apagar' });
+      rm.addEventListener('click', function () { if (!rm.dataset.ok) { rm.dataset.ok = '1'; rm.textContent = 'Confirmar: apagar este laudo'; return; } Store.del('exames', e.id); renderExames(); });
+      ger.appendChild(h('div', { class: 'exa-l' }, h('span', { text: br(e.v.data) + (e.v.laboratorio ? ' · ' + e.v.laboratorio : '') + ' · ' + (e.v.itens || []).length + ' itens' }), rm));
+    });
+    box.appendChild(ger);
+  }
   function renderPeso() {
+    try { renderExames(); } catch (e) {}
     var inp = $('peso-kg');
     var w = pesoWeek(foodDate), box = $('peso-info');
     var feito = w.dias.filter(function (k) { return Store.get('peso', k); });
