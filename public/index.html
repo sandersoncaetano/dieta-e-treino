@@ -7953,6 +7953,10 @@ window.MOVES = (function () {
           ref_min: nz(x.ref_min), ref_max: nz(x.ref_max), ref_texto: String(x.ref_texto || '').slice(0, 80) };
       }).filter(function (x) { return x.chave && (x.valor !== null || x.texto); }) };
   }
+  var EXA_GRUPOS = {
+    cabelo: /^(ferritina|ferro|ferro_serico|vitamina_d|zinco|vitamina_b12|acido_folico|folato|biotina|tsh|t4_livre|t3|hemoglobina|hematocrito|dihidrotestosterona|testosterona_total|testosterona_livre|shbg|anti_tpo|selenio|vitamina_a|proteinas_totais|albumina)$/,
+    massa: /^(vitamina_d|testosterona_total|testosterona_livre|shbg|cpk|creatinina|tfg|ureia|albumina|ferritina|hemoglobina|tsh|t4_livre|zinco|magnesio|calcio|potassio|vitamina_b12|igf_?1|cortisol|pcr)$/
+  };
   function exaFora(x) { return x.valor !== null && ((x.ref_min !== null && x.valor < x.ref_min) || (x.ref_max !== null && x.valor > x.ref_max)); }
   function renderExames() {
     var box = $('exa-box'); if (!box) return;
@@ -7972,6 +7976,8 @@ window.MOVES = (function () {
           .then(function (bs) { return sample.json(exaPrompt(), { modelTier: 'default', cache: false, images: bs }); });
       }).then(function (r) {
         var d = exaDaIA(r), id = d.data + '_' + Date.now().toString(36);
+        // Mesmo laudo enviado de novo (mesma data e mesma quantidade de itens): substitui em vez de duplicar.
+        sorted('exames').forEach(function (e) { if (e.v.data === d.data && (e.v.itens || []).length === d.itens.length) id = e.id; });
         Store.set('exames', id, d);
         msg.textContent = '✓ ' + d.itens.length + ' resultado(s) de ' + br(d.data) + (d.laboratorio ? ' (' + d.laboratorio + ')' : '') + '. Confira os valores abaixo.';
         renderExames(); var m2 = $('exa-box').querySelector('.side-note'); if (m2) m2.textContent = msg.textContent;
@@ -7980,7 +7986,7 @@ window.MOVES = (function () {
       }).then(function () { bt.disabled = false; });
     });
     box.appendChild(h('div', { class: 'cfg-acoes' }, bt, fi)); box.appendChild(msg);
-    var ex = sorted('exames').slice().sort(function (a, b) { return a.v.data < b.v.data ? -1 : 1; });
+    var vistos = {}, ex = sorted('exames').slice().sort(function (a, b) { return a.v.data < b.v.data ? -1 : 1; }).filter(function (e) { var k = e.v.data + '|' + (e.v.itens || []).length; if (vistos[k]) return false; vistos[k] = 1; return true; });
     if (!ex.length) return;
     // Cada marcador: valores por data (mais recente por último).
     var mk = {}, ordem = [];
@@ -7994,6 +8000,7 @@ window.MOVES = (function () {
       ordem.forEach(function (k) {
         var hs = mk[k], ult = hs[hs.length - 1], ant = hs.length > 1 ? hs[hs.length - 2] : null, x = ult.x;
         if (modo === 'fora' && !exaFora(x)) return;
+        if (EXA_GRUPOS[modo] && !EXA_GRUPOS[modo].test(k)) return;
         var val = x.valor !== null ? String(x.valor).replace('.', ',') + ' ' + x.unidade : x.texto;
         var tend = ant && ant.x.valor !== null && x.valor !== null ? (x.valor > ant.x.valor ? '↑' : x.valor < ant.x.valor ? '↓' : '=') + ' antes ' + String(ant.x.valor).replace('.', ',') + ' (' + br(ant.d) + ')' : '';
         var det = h('details', { class: 'exa-m' + (exaFora(x) ? ' fora' : '') },
@@ -8001,9 +8008,11 @@ window.MOVES = (function () {
         if (hs.length > 1) { var ul = h('ul', { class: 'exa-h' }); hs.slice().reverse().forEach(function (y) { ul.appendChild(h('li', { text: br(y.d) + ': ' + (y.x.valor !== null ? String(y.x.valor).replace('.', ',') + ' ' + y.x.unidade : y.x.texto) + (exaFora(y.x) ? ' ⚠' : '') })); }); det.appendChild(ul); }
         lista.appendChild(det);
       });
-      if (!lista.children.length) lista.appendChild(h('p', { class: 'tip', text: 'Nenhum resultado fora da referência no último laudo de cada marcador.' }));
+      if (!lista.children.length) lista.appendChild(h('p', { class: 'tip', text: modo === 'fora' ? 'Nenhum resultado fora da referência no último laudo de cada marcador.' : 'Nenhum desses marcadores nos laudos ainda.' }));
+      if (modo === 'cabelo') lista.appendChild(h('p', { class: 'tip', text: 'Ligados à queda de cabelo: ferritina e ferro, vitamina D, zinco, B12, folato, tireoide (TSH, T4), hemoglobina e hormônios androgênicos (DHT, testosterona). Biotina e ferro sérico só aparecem se forem pedidos no exame.' }));
+      if (modo === 'massa') lista.appendChild(h('p', { class: 'tip', text: 'Ligados a ganho de massa e recuperação: vitamina D, testosterona e SHBG, CPK (dano muscular, sobe depois de treino forte), creatinina (sobe com mais músculo e com creatina), tireoide, ferritina e hemoglobina.' }));
     }
-    [['todos', 'Todos'], ['fora', 'Só fora da referência']].forEach(function (o) {
+    [['todos', 'Todos'], ['fora', 'Fora da referência'], ['cabelo', '💇 Cabelo'], ['massa', '💪 Massa']].forEach(function (o) {
       var b = h('button', { type: 'button', class: 'dur', 'aria-pressed': o[0] === modo ? 'true' : 'false', text: o[1] });
       b.addEventListener('click', function () { modo = o[0]; filtro.querySelectorAll('.dur').forEach(function (z) { z.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); desenha(); });
       filtro.appendChild(b);
@@ -8243,6 +8252,7 @@ window.MOVES = (function () {
     [/\bpao\b|macarrao|espaguete|massa|pizza|bolo|biscoito|bolacha|torrada|farinha de trigo/, 0, 0, 90, 0, 25, 0.3], [/cogumelo/, 0.2, 0, 17, 0, 9, 0], [/cerveja|chopp/, 0, 0, 6, 0, 0.6, 0]
   ];
   // Ligados a ganho de massa e recuperação muscular (contração, síntese de proteína, hormônios, inflamação).
+  var MICRO_CAB = ['fe', 'zn', 'vitd', 'b12', 'fol', 'se', 'vita'];
   var MICRO_MUSC = ['vitd', 'mg', 'zn', 'o3', 'ca', 'k', 'fe', 'b12', 'b6', 'se', 'p'];
   function microDbf(nome) {
     var n = String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -8285,11 +8295,11 @@ window.MOVES = (function () {
           else if (m[4] && v < m[4] * 0.7) { st = 'Baixo'; cl = 'baixo'; faltas.push(m[1]); }
           else { st = 'Ok'; cl = 'ok'; }
           var ref = m[4] ? (m[0] === 'fibra' ? '≥ ' : '') + fmtN(m[4], m[4] < 10 ? 1 : 0) : '≤ ' + fmtN(m[5], 0);
-          tb.appendChild(h('div', { class: 'micro-l ' + cl }, h('span', { text: (MICRO_MUSC.indexOf(m[0]) >= 0 ? '💪 ' : '') + m[1] }), h('b', { text: fmtN(v, v < 10 ? 1 : 0) + ' ' + m[2] }), h('small', { text: 'ref. ' + ref }), h('i', { text: st })));
+          tb.appendChild(h('div', { class: 'micro-l ' + cl }, h('span', { text: (MICRO_MUSC.indexOf(m[0]) >= 0 ? '💪' : '') + (MICRO_CAB.indexOf(m[0]) >= 0 ? '💇' : '') + (MICRO_MUSC.indexOf(m[0]) >= 0 || MICRO_CAB.indexOf(m[0]) >= 0 ? ' ' : '') + m[1] }), h('b', { text: fmtN(v, v < 10 ? 1 : 0) + ' ' + m[2] }), h('small', { text: 'ref. ' + ref }), h('i', { text: st })));
         });
         corpo.appendChild(h('p', { class: 'tip', text: (faltas.length ? 'Abaixo da referência: ' + faltas.join(', ') + '. ' : 'Nada abaixo da referência. ') + (altos.length ? 'Acima do limite: ' + altos.join(', ') + '.' : '') }));
         corpo.appendChild(tb);
-        corpo.appendChild(h('p', { class: 'tip', text: r.n + ' dia(s) com registro; ' + Math.round(r.cob * 100) + '% das calorias foram ligadas a alimentos da tabela TACO (o resto, como whey e industrializados, fica de fora e pode puxar os números para baixo). Referências para homem adulto. 💪 = ligados a ganho de massa e recuperação. Vitamina D, B12, folato, ômega 3, selênio e vitamina E vêm de uma tabela complementar (USDA); ômega 3 conta só EPA+DHA (peixes, ovos), e suplementos ainda não entram na soma. A vitamina D da comida costuma ficar baixa mesmo, porque a maior parte vem do sol e de suplemento. O sódio não inclui o sal de cozinha adicionado. Use como orientação, não como diagnóstico.' }));
+        corpo.appendChild(h('p', { class: 'tip', text: r.n + ' dia(s) com registro; ' + Math.round(r.cob * 100) + '% das calorias foram ligadas a alimentos da tabela TACO (o resto, como whey e industrializados, fica de fora e pode puxar os números para baixo). Referências para homem adulto. 💪 = ligados a ganho de massa e recuperação. 💇 = ligados à saúde do cabelo (selênio e vitamina A em excesso também derrubam cabelo). Vitamina D, B12, folato, ômega 3, selênio e vitamina E vêm de uma tabela complementar (USDA); ômega 3 conta só EPA+DHA (peixes, ovos), e suplementos ainda não entram na soma. A vitamina D da comida costuma ficar baixa mesmo, porque a maior parte vem do sol e de suplemento. O sódio não inclui o sal de cozinha adicionado. Use como orientação, não como diagnóstico.' }));
       }).catch(function () { corpo.textContent = 'Não consegui carregar a tabela agora.'; });
     });
     return det;
