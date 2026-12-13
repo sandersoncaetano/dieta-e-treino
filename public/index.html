@@ -7575,8 +7575,9 @@ window.MOVES = (function () {
     if (fim && cBaixo && mmD.treino) sug.push('Pouco carboidrato para dia de treino (' + nInt(mdD.c) + ' de ' + mmD.carbo.min + ' g). Se treinar cedo amanhã, inclua arroz, batata, aveia ou fruta.');
     var ag = aguaTotal(d), agm = aguaMeta(d);
     if (ag && ag < agm * 0.6 && (!hoje || hora >= 17)) sug.push('Água baixa: ' + fmtN(ag / 1000, 1) + ' de ' + fmtN(agm / 1000, 1) + ' L.');
-    if (abaixo >= 3) sug.push('Já são ' + abaixo + ' dias abaixo de 1.900 kcal nesta semana; comer pouco por muitos dias atrapalha o músculo.');
-    if (weekday(d) === 0) sug.push('Semana: ' + nInt(wk) + ' de 15.600 kcal' + (wk > 15600 ? ', ' + nInt(wk - 15600) + ' acima.' : '.'));
+    // Só alerta dias baixos quando o próprio dia também ficou baixo; se a semana já compensou, o aviso confunde.
+    if (abaixo >= 3 && k < 1900) sug.push('Já são ' + abaixo + ' dias abaixo de 1.900 kcal nesta semana; comer pouco por muitos dias atrapalha o músculo.');
+    if (weekday(d) === 0) sug.push('Semana: ' + nInt(wk) + ' de 15.600 kcal' + (wk > 15600 ? ', ' + nInt(wk - 15600) + ' acima.' : wk >= 15600 * 0.9 ? ', dentro da meta.' : ', ' + nInt(15600 - wk) + ' abaixo.'));
     return { nivel: nivel, resumo: (r1 + ' ' + r2).trim(), sugestoes: sug.slice(0, 3) };
   }
   function closeDay() {
