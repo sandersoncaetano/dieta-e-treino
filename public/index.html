@@ -5919,7 +5919,7 @@ window.MOVES = (function () {
     var pes = Object.keys(Object.assign({}, Store.all('peso') || {}, Store.all('composicao') || {})).sort().filter(function (d) { return d >= r.seg && d <= r.dom && pesoDe(d); });
     if (pes.length) {
       var dP = pes[pes.length - 1], b = balDados(), cmp = pesagemVsSaldo(dP, b, balAjuste(b, balSemanas(b)).kcal), pk = pesoDe(dP);
-      pontos.push('Pesagem de ' + dsem(dP) + ' (' + br(dP).slice(0, 5) + '): ' + kg1(pk.kg) + ' kg' + (cmp ? ', ' + sinalKg(cmp.real) + ' desde ' + br(cmp.d0).slice(0, 5) + ' (o saldo previa ' + sinalKg(cmp.prev) + ').' : '.') + (dP < r.dom ? ' Os dias depois dela entram na próxima pesagem.' : ''));
+      pontos.push('Pesagem de ' + dsem(dP) + ' (' + br(dP).slice(0, 5) + '): ' + kg1(pk.kg) + ' kg' + (cmp ? ', ' + sinalKg(cmp.real) + ' desde ' + br(cmp.d0).slice(0, 5) + ' (o saldo previa ' + sinalKg(cmp.prev) + ').' : '.') + ' Feita ao acordar, em jejum: reflete só o que aconteceu até ' + dsem(addDias(dP, -1)) + ' (' + br(addDias(dP, -1)).slice(0, 5) + ').' + (dP < r.dom ? ' O próprio dia ' + br(dP).slice(0, 5) + ' e os seguintes entram na próxima pesagem.' : ''));
     }
     return { nivel: nivel, pontos: pontos };
   }
@@ -5928,6 +5928,7 @@ window.MOVES = (function () {
     return 'Feche a semana de ' + br(r.seg) + ' a ' + br(r.dom) + ' de ' + pessoaTxt() + ' que quer emagrecer preservando músculo (metas: ' + nInt(PERFIL.kcal.util) + ' kcal nos dias úteis, ' + nInt(PERFIL.kcal.fds) + ' no fim de semana, ' + protTxt(r.dom) + ' g de proteína por dia). ' +
       'Números já calculados pelo app: ' + L.pontos.join(' ') + ' Comeu ' + nInt(r.comeu) + ' de ' + nInt(PERFIL.kcal.util * 5 + PERFIL.kcal.fds * 2) + ' kcal. Avaliação do app: ' + L.nivel + '. ' +
       'Escreva só: um resumo de até 2 frases curtas que interprete esses números (sem repeti-los todos) e uma ação principal para a próxima semana. ' +
+      'A pesagem é feita ao acordar, antes de comer: nunca explique o resultado da balança com refeições, eventos ou festas do próprio dia da pesagem ou de dias posteriores; só os dias anteriores contam. ' +
       'Trate exceções sociais do fim de semana, de feriados e de eventos como normais se a semana segue no caminho; não sugira jejum, compensação nem cortes radicais; se faltam registros, diga isso. ' +
       'Responda com JSON: {"resumo":"texto","ajuste":"texto"}';
   }
@@ -7693,6 +7694,7 @@ window.MOVES = (function () {
     return 'Analise a semana de ' + pessoaTxt() + ' de ' + BAL.altura + ' cm que quer emagrecer preservando músculo (meta ' + PESO_META + ' kg). ' +
       'Números já calculados pelo app para a pesagem de ' + br(dPes) + ': ' + L.pontos.join(' ') + (L.tmsg ? ' Leitura do app: ' + L.tmsg : '') + ' ' +
       'Bioimpedância oscila até 1 kg com água; julgue pela tendência. ' +
+      'A pesagem é feita ao acordar, antes de comer: só os dias anteriores a ' + br(dPes) + ' a explicam; nunca cite eventos ou refeições do próprio dia ou posteriores. ' +
       'Escreva só: um resumo de até 2 frases curtas que interprete esses números e uma ação principal para a próxima semana. Não invente dados, não sugira jejum nem cortes radicais; se faltam registros, diga isso. ' +
       'Responda com JSON: {"resumo":"texto","ajuste":"texto"}';
   }
