@@ -353,6 +353,7 @@ input[type="date"] { height: 46px; }
 .ag-box { margin: 10px 0; display: grid; gap: 8px; } .ag-row { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: center; } .ag-row select { min-height: 44px; width: 100%; } .ag-row.hoje .ag-dia { color: var(--accent); font-weight: 700; } .ag-box .link { justify-self: start; } .ag-acoes { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .pi-modo { margin: 8px 0; }
 .micro-tab { display: grid; gap: 4px; } .micro-l { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r s'; gap: 0 8px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .micro-l span { grid-area: n; } .micro-l b { grid-area: v; text-align: right; } .micro-l small { grid-area: r; color: var(--muted); } .micro-l i { grid-area: s; font-style: normal; text-align: right; font-size: .85rem; } .micro-l.baixo i { color: var(--amber, #f2b84b); } .micro-l.alto i { color: var(--stop, #f26b6b); } .micro-l.ok i { color: var(--accent); }
+.ficha-sec { border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); padding: 8px 0; } .ficha-sec summary { cursor: pointer; padding: 6px 0; } .ficha-it { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; } .ficha-it > span:first-child { display: grid; } .ficha-it small { color: var(--muted); } .ficha-ac { display: flex; gap: 10px; white-space: nowrap; } .ficha-form { padding: 8px 0; } .pa-form { display: grid; grid-template-columns: 1fr auto 1fr 1fr; gap: 8px; align-items: end; } .pa-x { padding-bottom: 14px; font-size: 1.4rem; color: var(--muted); } .pa-res { display: grid; gap: 8px; margin: 12px 0; } .pa-lista { list-style: none; padding: 0; margin: 8px 0; } .pa-lista li { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .pa-lista small { color: var(--muted); } .pa-lista .pa-ruim b, .pa-lista .pa-atencao b { color: var(--amber, #f2b84b); } .linha { list-style: none; padding: 0; margin: 0; } .linha li { display: grid; grid-template-columns: 5.5em 1fr; gap: 10px; padding: 6px 0; border-left: 2px solid var(--line, rgba(127,127,127,.3)); padding-left: 10px; }
 .uso-cat { margin: 12px 0 2px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); } .uso-l { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .uso-l span { display: grid; } .uso-l small { color: var(--muted); } .uso-l .link { justify-self: start; padding: 2px 0; font-size: .85rem; } .uso-l i { font-style: normal; font-weight: 700; white-space: nowrap; } .uso-l.falta i { color: var(--amber, #f2b84b); }
 .exa-lista { display: grid; gap: 2px; margin-top: 8px; } .exa-m summary { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r r'; gap: 0 8px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); cursor: pointer; list-style: none; } .exa-m summary::-webkit-details-marker { display: none; } .exa-m summary span { grid-area: n; } .exa-m summary b { grid-area: v; text-align: right; } .exa-m summary small { grid-area: r; color: var(--muted); } .exa-m.fora summary b { color: var(--amber, #f2b84b); } .exa-h { margin: 4px 0 8px 16px; color: var(--muted); } .exa-l { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
@@ -372,7 +373,7 @@ input[type="date"] { height: 46px; }
 .tr-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .seg-ana { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 12px; }
 .seg-ana button { font-size: .88rem; padding-left: 4px; padding-right: 4px; }
-.seg-treino { margin: 12px 0 0; grid-template-columns: repeat(3, 1fr); }
+.seg-treino { margin: 12px 0 0; grid-template-columns: repeat(3, 1fr); } .seg-med { grid-template-columns: repeat(2, 1fr); }
 .pl-tit { font-size: 1.05rem; margin: 18px 0 8px; }
 .pl-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 0 0 10px; background: var(--card, transparent); scroll-margin-top: 80px; }
 .pl-card.pisca { outline: 2px solid var(--accent); }
@@ -865,6 +866,9 @@ h3.dobra-h { margin-bottom: 6px; padding: 6px 0; } .dobra-fechado { padding-bott
 <div class="gut" id="treino-seg-box" hidden><div class="col"><div class="seg seg-treino" role="tablist" aria-label="Tipo de treino">
   <button type="button" role="tab" id="ts-academia"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg><span>Musculação</span></button><button type="button" role="tab" id="ts-cardio"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4.5 12 2.5-6H21"/></svg><span>Cardio</span></button><button type="button" role="tab" id="ts-lombar"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7.5v5.5M5 11.5c3 1.2 11 1.2 14 0M6.5 20c2.5-3.5 8.5-3.5 11 0"/></svg><span>Pilates</span></button><button type="button" role="tab" id="ts-planos" hidden>Planos</button>
 </div></div></div>
+<div class="gut" id="medidas-seg-box" hidden><div class="col"><div class="seg seg-treino seg-med" role="tablist" aria-label="Medidas">
+  <button type="button" role="tab" id="ms-peso"><span>Corpo</span></button><button type="button" role="tab" id="ms-saude"><span>🩺 Saúde</span></button>
+</div></div></div>
 <div class="week gut" id="week"><div class="col" id="week-box"></div></div>
 
 <main class="gut"><div class="col">
@@ -929,8 +933,15 @@ h3.dobra-h { margin-bottom: 6px; padding: 6px 0; } .dobra-fechado { padding-bott
     </section>
     <section class="panel" id="hc-box"></section>
     <section class="panel" id="med-box"></section>
+  </section>
+
+  <section class="view" id="v-saude" hidden>
+    <section class="panel" id="pa-box"></section>
+    <section class="panel" id="ficha-box"></section>
     <section class="panel" id="uso-box"></section>
     <section class="panel" id="exa-box"></section>
+    <section class="panel" id="linha-box"></section>
+    <section class="panel" id="alerta-box"></section>
   </section>
 
   <section class="view" id="v-refeicoes" hidden>
@@ -1090,7 +1101,7 @@ h3.dobra-h { margin-bottom: 6px; padding: 6px 0; } .dobra-fechado { padding-bott
 
 <script>
 var Store = (function () {
-  var COLLS = ['treinos', 'cardio', 'lombar', 'cargas', 'imagens', 'refeicoes', 'descansos', 'dias', 'peso', 'strava', 'receitas', 'analises', 'medidas', 'composicao', 'saude_dia', 'semanas', 'fechamentos', 'treinador', 'alimentos', 'agua', 'eventos', 'perfil', 'hc_ignorar', 'exames', 'medstack', 'suplementos'];
+  var COLLS = ['treinos', 'cardio', 'lombar', 'cargas', 'imagens', 'refeicoes', 'descansos', 'dias', 'peso', 'strava', 'receitas', 'analises', 'medidas', 'composicao', 'saude_dia', 'semanas', 'fechamentos', 'treinador', 'alimentos', 'agua', 'eventos', 'perfil', 'hc_ignorar', 'exames', 'medstack', 'suplementos', 'saude_ficha', 'pressao'];
   var KEY = 'caderno-treino';
   var cache = {}; COLLS.forEach(function (c) { cache[c] = {}; });
   var subs = [], db = null, mode = 'loading';
@@ -8027,6 +8038,149 @@ window.MOVES = (function () {
     massa: /^(vitamina_d|testosterona_total|testosterona_livre|shbg|cpk|creatinina|tfg|ureia|albumina|ferritina|hemoglobina|tsh|t4_livre|zinco|magnesio|calcio|potassio|vitamina_b12|igf_?1|cortisol|pcr)$/
   };
   function exaFora(x) { return x.valor !== null && ((x.ref_min !== null && x.valor < x.ref_min) || (x.ref_max !== null && x.valor > x.ref_max)); }
+  /* ===== Saúde: ficha (dossiê), pressão arterial, linha do tempo e sinais de alerta ===== */
+  function renderSaudeView() {
+    [renderPA, renderFicha, renderUso, renderExames, renderLinha, renderAlerta].forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
+  }
+  function fichaGet() { return Object.assign({ condicoes: [], cirurgias: [], remedios: [], familia: [], alergias: [], medicos: [], imagem: [] }, Store.get('saude_ficha', 'ficha') || {}); }
+  function fichaSet(f) { f.atualizado = new Date().toISOString(); Store.set('saude_ficha', 'ficha', f); }
+  var FICHA_SEC = [
+    ['condicoes', 'Condições', [['nome', 'Condição', 'Ex.: hipertensão'], ['situacao', 'Situação', 'atual ou passada'], ['desde', 'Desde (ano)', 'Ex.: 2015'], ['obs', 'Observação', '']], function (x) { return x.nome + (x.situacao ? ' · ' + x.situacao : '') + (x.desde ? ' · desde ' + x.desde : ''); }],
+    ['cirurgias', 'Cirurgias e procedimentos', [['nome', 'Procedimento', 'Ex.: cirurgia de sinusite'], ['ano', 'Ano', 'Ex.: 2018'], ['obs', 'Observação', '']], function (x) { return (x.ano ? x.ano + ' · ' : '') + x.nome; }],
+    ['remedios', 'Remédios fora do MedStack', [['nome', 'Remédio', 'Ex.: spray nasal'], ['dose', 'Dose', 'Ex.: 2 jatos de manhã e à noite'], ['uso', 'Uso', 'contínuo ou em crise'], ['obs', 'Observação', '']], function (x) { return x.nome + (x.dose ? ' · ' + x.dose : '') + (x.uso ? ' · ' + x.uso : ''); }],
+    ['imagem', 'Exames de imagem e outros', [['nome', 'Exame', 'Ex.: tomografia do tórax'], ['data', 'Data', 'Ex.: 11/2026'], ['resultado', 'Resultado / conclusão do laudo', '']], function (x) { return (x.data ? x.data + ' · ' : '') + x.nome; }],
+    ['familia', 'Histórico familiar', [['parente', 'Parente', 'Ex.: pai'], ['condicao', 'Condição', 'Ex.: doença cardíaca']], function (x) { return x.parente + ': ' + x.condicao; }],
+    ['alergias', 'Alergias', [['nome', 'Alergia', 'Ex.: dipirona'], ['obs', 'Reação', '']], function (x) { return x.nome + (x.obs ? ' · ' + x.obs : ''); }],
+    ['medicos', 'Médicos', [['nome', 'Nome', ''], ['esp', 'Especialidade', 'Ex.: cardiologista'], ['contato', 'Contato', '']], function (x) { return x.nome + (x.esp ? ' · ' + x.esp : ''); }]
+  ];
+  function renderFicha() {
+    var box = $('ficha-box'); if (!box) return;
+    var aberto = {}; box.querySelectorAll('details[open]').forEach(function (d) { aberto[d.dataset.k] = 1; });
+    box.textContent = '';
+    box.appendChild(h('h2', { text: '🩺 Ficha de saúde' }));
+    box.appendChild(h('p', { class: 'lede', text: 'Seu histórico num lugar só, para levar às consultas e para as análises do app. Não substitui o médico.' }));
+    var f = fichaGet();
+    FICHA_SEC.forEach(function (sec) {
+      var k = sec[0], lista = f[k] || [];
+      var d = h('details', { class: 'ficha-sec', 'data-k': k }, h('summary', {}, h('b', { text: sec[1] }), h('small', { text: lista.length ? ' (' + lista.length + ')' : ' (vazio)' })));
+      if (aberto[k]) d.open = true;
+      lista.forEach(function (x, i) {
+        var rm = h('button', { type: 'button', class: 'link', text: 'Remover' });
+        rm.addEventListener('click', function () { if (!rm.dataset.ok) { rm.dataset.ok = 1; rm.textContent = 'Confirmar'; return; } var g = fichaGet(); g[k].splice(i, 1); fichaSet(g); renderFicha(); });
+        var ed = h('button', { type: 'button', class: 'link', text: 'Editar' });
+        ed.addEventListener('click', function () { form(x, i); });
+        d.appendChild(h('div', { class: 'ficha-it' }, h('span', {}, h('b', { text: sec[3](x) }), x.obs || x.resultado ? h('small', { text: x.obs || x.resultado }) : null), h('span', { class: 'ficha-ac' }, ed, rm)));
+      });
+      var add = h('button', { type: 'button', class: 'howbtn', text: '+ Adicionar' });
+      add.addEventListener('click', function () { form({}, -1); });
+      d.appendChild(add);
+      function form(x, idx) {
+        var fr = h('div', { class: 'ficha-form' }), ins = {};
+        sec[2].forEach(function (c) { var inp = c[0] === 'resultado' || c[0] === 'obs' ? h('textarea', { rows: '2', placeholder: c[2] }) : h('input', { type: 'text', placeholder: c[2] }); inp.value = x[c[0]] || ''; ins[c[0]] = inp; fr.appendChild(h('label', { class: 'field' }, h('span', { text: c[1] }), inp)); });
+        var ok = h('button', { type: 'button', class: 'go', text: 'Salvar' }), cx = h('button', { type: 'button', class: 'link', text: 'Cancelar' });
+        ok.addEventListener('click', function () {
+          var n = {}; Object.keys(ins).forEach(function (c) { var v = ins[c].value.trim(); if (v) n[c] = v.slice(0, 400); });
+          if (!n[sec[2][0][0]]) { ins[sec[2][0][0]].focus(); return; }
+          var g = fichaGet(); if (idx >= 0) g[k][idx] = n; else g[k].push(n); fichaSet(g); renderFicha();
+        });
+        cx.addEventListener('click', function () { fr.remove(); add.hidden = false; });
+        fr.appendChild(h('div', { class: 'cfg-acoes' }, ok, cx));
+        add.hidden = true; d.insertBefore(fr, add); d.open = true; var p0 = fr.querySelector('input,textarea'); if (p0) p0.focus();
+      }
+      box.appendChild(d);
+    });
+  }
+  // Pressão arterial: classificação da Diretriz Brasileira de Hipertensão (2020), em consultório.
+  function paClasse(s, d) {
+    if (s >= 180 || d >= 110) return ['Estágio 3', 'ruim'];
+    if (s >= 160 || d >= 100) return ['Estágio 2', 'ruim'];
+    if (s >= 140 || d >= 90) return ['Estágio 1', 'atencao'];
+    if (s >= 130 || d >= 85) return ['Pré-hipertensão', 'ok'];
+    if (s >= 120 || d >= 80) return ['Normal', 'bom'];
+    return ['Ótima', 'otimo'];
+  }
+  function paMedidas() { return sorted('pressao').map(function (r) { return r.v; }).filter(function (x) { return x && x.sis && x.dia; }).sort(function (a, b) { return a.quando < b.quando ? 1 : -1; }); }
+  function paMedia(lst, dias) {
+    var lim = new Date(Date.now() - dias * 864e5).toISOString(), m = lst.filter(function (x) { return x.quando >= lim; });
+    if (!m.length) return null;
+    var sm = function (k) { return Math.round(m.reduce(function (a, x) { return a + x[k]; }, 0) / m.length); };
+    return { n: m.length, sis: sm('sis'), dia: sm('dia'), pulso: m.some(function (x) { return x.pulso; }) ? Math.round(m.filter(function (x) { return x.pulso; }).reduce(function (a, x) { return a + x.pulso; }, 0) / m.filter(function (x) { return x.pulso; }).length) : null };
+  }
+  function renderPA() {
+    var box = $('pa-box'); if (!box || box.contains(document.activeElement)) return;
+    box.textContent = '';
+    box.appendChild(h('h2', { text: '❤️ Pressão arterial' }));
+    var si = h('input', { type: 'number', inputmode: 'numeric', min: '60', max: '260', placeholder: '120', id: 'pa-sis' });
+    var di = h('input', { type: 'number', inputmode: 'numeric', min: '30', max: '160', placeholder: '80', id: 'pa-dia' });
+    var pu = h('input', { type: 'number', inputmode: 'numeric', min: '30', max: '220', placeholder: '70', id: 'pa-pulso' });
+    var ob = h('input', { type: 'text', placeholder: 'Ex.: depois do café, braço esquerdo', maxlength: '120' });
+    var msg = h('p', { class: 'side-note', role: 'status' });
+    var sv = h('button', { type: 'button', class: 'go', id: 'pa-salvar', text: 'Salvar medida' });
+    sv.addEventListener('click', function () {
+      var s0 = num(si.value), d0 = num(di.value), p0 = num(pu.value);
+      if (!(s0 >= 60 && s0 <= 260) || !(d0 >= 30 && d0 <= 160) || d0 >= s0) { msg.textContent = 'Confira os valores: máxima (sistólica) entre 60 e 260 e mínima (diastólica) menor que ela.'; return; }
+      var agora = new Date(), id = agora.toISOString();
+      Store.set('pressao', id, { quando: id, data: Store.day(), sis: Math.round(s0), dia: Math.round(d0), pulso: p0 > 0 ? Math.round(p0) : null, obs: ob.value.trim().slice(0, 120) || null });
+      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      renderPA();
+      var c = paClasse(s0, d0);
+      if (s0 >= 180 || d0 >= 110) $('pa-msg2').textContent = 'Pressão muito alta. Fique sentado, descanse 5 minutos e meça de novo. Se continuar alta ou se tiver dor no peito, falta de ar, fraqueza, dor de cabeça forte, alteração na fala ou na visão, ligue 192 (SAMU).';
+      else $('pa-msg2').textContent = '✓ Salvo: ' + Math.round(s0) + '/' + Math.round(d0) + ' (' + c[0] + ').';
+    });
+    box.appendChild(h('div', { class: 'pa-form' },
+      h('label', { class: 'field' }, h('span', { text: 'Máxima' }), si), h('span', { class: 'pa-x', text: '/' }),
+      h('label', { class: 'field' }, h('span', { text: 'Mínima' }), di),
+      h('label', { class: 'field' }, h('span', { text: 'Pulso' }), pu)));
+    box.appendChild(h('label', { class: 'field' }, h('span', { text: 'Observação (opcional)' }), ob));
+    box.appendChild(sv); box.appendChild(msg); box.appendChild(h('p', { class: 'side-note', id: 'pa-msg2', role: 'status' }));
+    var lst = paMedidas();
+    if (lst.length) {
+      var m7 = paMedia(lst, 7), m30 = paMedia(lst, 30);
+      var res = h('div', { class: 'pa-res' });
+      [['7 dias', m7], ['30 dias', m30]].forEach(function (z) {
+        if (!z[1]) return; var c = paClasse(z[1].sis, z[1].dia);
+        res.appendChild(h('div', { class: 'verdict ' + c[1] }, h('b', { text: 'Média de ' + z[0] + ': ' + z[1].sis + '/' + z[1].dia }), h('p', { text: c[0] + ' · ' + z[1].n + ' medida(s)' + (z[1].pulso ? ' · pulso ' + z[1].pulso : '') })));
+      });
+      box.appendChild(res);
+      var ul = h('ul', { class: 'pa-lista' });
+      lst.slice(0, 10).forEach(function (x) {
+        var c = paClasse(x.sis, x.dia), dt = new Date(x.quando);
+        var rm = h('button', { type: 'button', class: 'link', text: '✕', 'aria-label': 'Apagar medida' });
+        rm.addEventListener('click', function () { if (!rm.dataset.ok) { rm.dataset.ok = 1; rm.textContent = 'Apagar?'; return; } Store.del('pressao', x.quando); renderPA(); });
+        ul.appendChild(h('li', { class: 'pa-' + c[1] }, h('span', { text: dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }), h('b', { text: x.sis + '/' + x.dia }), h('small', { text: c[0] + (x.pulso ? ' · ' + x.pulso + ' bpm' : '') + (x.obs ? ' · ' + x.obs : '') }), rm));
+      });
+      box.appendChild(ul);
+    }
+    box.appendChild(h('details', { class: 'mais' }, h('summary', { text: 'Como medir em casa' }),
+      h('p', { class: 'tip', text: 'Sem café, cigarro ou exercício nos 30 minutos antes, bexiga vazia. Sente com as costas apoiadas e os pés no chão, descanse 5 minutos, braço apoiado na altura do coração, sem falar. Faça 2 medidas com 1 minuto de intervalo e registre as duas. O ideal antes de uma consulta: 7 dias seguidos, de manhã (antes do remédio) e à noite.' }),
+      h('p', { class: 'tip', text: 'Classificação da Diretriz Brasileira de Hipertensão: ótima abaixo de 120/80; normal até 129/84; pré-hipertensão até 139/89; acima disso, hipertensão (estágios 1 a 3). Em casa, médias a partir de 130/80 já contam como elevadas. A meta do seu tratamento é a que o seu médico definir.' })));
+  }
+  function renderLinha() {
+    var box = $('linha-box'); if (!box) return;
+    box.textContent = '';
+    box.appendChild(h('h2', { text: '🗓️ Linha do tempo' }));
+    var f = fichaGet(), ev = [];
+    f.cirurgias.forEach(function (x) { ev.push([String(x.ano || ''), '🏥 ' + x.nome]); });
+    f.condicoes.forEach(function (x) { if (x.desde) ev.push([String(x.desde), '📌 ' + x.nome + ' (início)']); });
+    f.imagem.forEach(function (x) { ev.push([String(x.data || '').split('/').reverse().join('-'), '🩻 ' + x.nome]); });
+    sorted('exames').forEach(function (e) { ev.push([e.v.data, '🧪 Exame de laboratório' + (e.v.laboratorio ? ' · ' + e.v.laboratorio.replace(/\s*\(.*\)/, '') : '')]); });
+    var pes = sorted('peso').map(function (r) { return r.id; }).sort();
+    if (pes.length) ev.push([pes[0], '⚖️ Primeira pesagem no Peleja']);
+    var vist = {}; ev = ev.filter(function (e) { var k = e[0] + e[1]; if (vist[k]) return false; vist[k] = 1; return e[0]; });
+    ev.sort(function (a, b) { return a[0] < b[0] ? 1 : -1; });
+    if (!ev.length) { box.appendChild(h('p', { class: 'tip', text: 'Preencha a ficha para montar a linha do tempo.' })); return; }
+    var ul = h('ul', { class: 'linha' });
+    ev.forEach(function (e) { var d = e[0], txt = /^\d{4}-\d{2}-\d{2}$/.test(d) ? brA(d) : /^\d{4}-\d{2}$/.test(d) ? d.slice(5) + '/' + d.slice(0, 4) : d; ul.appendChild(h('li', {}, h('b', { text: txt }), h('span', { text: e[1] }))); });
+    box.appendChild(ul);
+  }
+  function renderAlerta() {
+    var box = $('alerta-box'); if (!box) return;
+    box.textContent = '';
+    box.appendChild(h('h2', { text: '🚨 Sinais de alerta do coração' }));
+    box.appendChild(h('p', { class: 'tip', text: 'Ligue 192 (SAMU) se tiver: dor, aperto ou peso no peito por mais de alguns minutos, que pode ir para o braço, as costas, o pescoço ou a mandíbula; falta de ar; suor frio, náusea ou tontura junto com o desconforto. Não dirija até o hospital.' }));
+    box.appendChild(h('p', { class: 'tip', text: 'Sinais de AVC: rosto torto, fraqueza de um lado do corpo, fala enrolada. Também é 192.' }));
+    box.appendChild(h('p', { class: 'tip', text: 'Nenhum relógio ou aparelho de casa detecta infarto. O ECG de relógio só aponta arritmias como a fibrilação atrial. A prevenção é com o cardiologista e com o controle de pressão, colesterol, glicose e peso.' }));
+  }
   /* Remédios e suplementos que vêm do MedStack (só leitura: quem manda é o app do celular). */
   var USO_CAT = { medicamento: 'Remédios', suplemento: 'Suplementos', vitamina: 'Vitaminas' };
   function usoCopiaChave(bt, msg) {
@@ -8173,8 +8327,6 @@ window.MOVES = (function () {
     box.appendChild(ger);
   }
   function renderPeso() {
-    try { renderExames(); } catch (e) {}
-    try { renderUso(); } catch (e) {}
     var inp = $('peso-kg');
     var w = pesoWeek(foodDate), box = $('peso-info');
     var feito = w.dias.filter(function (k) { return Store.get('peso', k); });
@@ -9852,11 +10004,11 @@ window.MOVES = (function () {
   }
 
   /* Abas */
-  var VIEWS = ['academia', 'cardio', 'refeicoes', 'lombar', 'planos', 'peso', 'historico', 'desempenho', 'receitas'];
+  var VIEWS = ['academia', 'cardio', 'refeicoes', 'lombar', 'planos', 'peso', 'saude', 'historico', 'desempenho', 'receitas'];
   /* Seções recolhíveis: em todas as abas menos Academia e Pilates, cada bloco com título abre e fecha
      ao tocar no título. A primeira seção de cada aba (e as do dia a dia) começam abertas; a escolha fica salva. */
-  var DOBRA_VIEWS = ['v-cardio', 'v-receitas', 'v-peso', 'v-refeicoes', 'v-planos', 'v-desempenho', 'v-historico'];
-  var DOBRA_ABERTO = ['Nova refeição', 'Refeições do dia'], dobraEst = {};
+  var DOBRA_VIEWS = ['v-cardio', 'v-receitas', 'v-peso', 'v-saude', 'v-refeicoes', 'v-planos', 'v-desempenho', 'v-historico'];
+  var DOBRA_ABERTO = ['Nova refeição', 'Refeições do dia', '🩺 Ficha de saúde'], dobraEst = {};
   try { dobraEst = JSON.parse(localStorage.getItem('peleja-dobra') || '{}') || {}; } catch (e) {}
   function dobraTit(h2) { return (h2.firstChild && h2.firstChild.nodeType === 3 ? h2.firstChild.nodeValue : h2.textContent).replace(/\s+/g, ' ').trim(); }
   function dobraAplica() {
@@ -9918,23 +10070,30 @@ window.MOVES = (function () {
     var TREINO = ['academia', 'cardio', 'lombar', 'planos'], noTreino = TREINO.indexOf(v) >= 0;
     VIEWS.forEach(function (n) { $('v-' + n).hidden = n !== v; });
     ['treino', 'refeicoes', 'peso', 'historico', 'desempenho', 'receitas'].forEach(function (t) {
-      var b = $('t-' + t); if (b) b.setAttribute('aria-current', (t === 'treino' ? noTreino : t === v) ? 'page' : 'false');
+      var b = $('t-' + t); if (b) b.setAttribute('aria-current', (t === 'treino' ? noTreino : t === 'peso' ? (v === 'peso' || v === 'saude') : t === v) ? 'page' : 'false');
     });
     $('treino-seg-box').hidden = !noTreino;
-    var TIT = { refeicoes: 'Refeições', peso: 'Medidas', historico: 'Histórico', desempenho: 'Evolução', receitas: 'Receitas' };
+    var noMed = v === 'peso' || v === 'saude';
+    $('medidas-seg-box').hidden = !noMed;
+    $('ms-peso').setAttribute('aria-selected', String(v === 'peso')); $('ms-saude').setAttribute('aria-selected', String(v === 'saude'));
+    if (noMed) { try { localStorage.setItem('dt-med-ultimo', v); } catch (e) {} }
+    var TIT = { refeicoes: 'Refeições', peso: 'Medidas', saude: 'Medidas', historico: 'Histórico', desempenho: 'Evolução', receitas: 'Receitas' };
     $('v-titulo').textContent = noTreino ? 'Treino' : TIT[v] || 'Peleja';
     document.title = $('v-titulo').textContent + ' · Peleja';
     // Alerta de sinais de urgência da lombar: só na tela do pilates.
     var rod = document.querySelector('body > footer'); if (rod) rod.hidden = v !== 'lombar';
     TREINO.forEach(function (t) { $('ts-' + t).setAttribute('aria-selected', String(t === v)); });
     if (noTreino) { try { localStorage.setItem('dt-treino-ultimo', v); } catch (e) {} }
-    $('week').hidden = v === 'cardio' || v === 'historico' || v === 'receitas' || v === 'desempenho' || v === 'planos';
+    $('week').hidden = v === 'cardio' || v === 'saude' || v === 'historico' || v === 'receitas' || v === 'desempenho' || v === 'planos';
     if (v === 'receitas') renderRec();
     if (v === 'desempenho') renderDesempenho();
     if (v === 'planos') renderPlanos();
+    if (v === 'saude') renderSaudeView();
   }
   function vai(n) { location.hash = n; show(); window.scrollTo(0, 0); }
-  ['refeicoes', 'peso', 'historico', 'desempenho', 'receitas'].forEach(function (n) { $('t-' + n).addEventListener('click', function () { vai(n); }); });
+  ['refeicoes', 'historico', 'desempenho', 'receitas'].forEach(function (n) { $('t-' + n).addEventListener('click', function () { vai(n); }); });
+  $('t-peso').addEventListener('click', function () { var u = 'peso'; try { u = localStorage.getItem('dt-med-ultimo') || 'peso'; } catch (e) {} vai(u === 'saude' ? 'saude' : 'peso'); });
+  ['peso', 'saude'].forEach(function (n) { $('ms-' + n).addEventListener('click', function () { location.hash = n; show(); }); });
   $('t-treino').addEventListener('click', function () {
     var u = 'academia'; try { u = localStorage.getItem('dt-treino-ultimo') || 'academia'; } catch (e) {}
     vai(['academia', 'cardio', 'lombar'].indexOf(u) >= 0 ? u : 'academia');
@@ -9993,6 +10152,7 @@ window.MOVES = (function () {
     renderCardio(); renderHist(); renderWeek();
     if (!$('food-list').contains(document.activeElement)) renderFood();
     if (window.renderLombar) window.renderLombar();
+    if (!$('v-saude').hidden && !$('v-saude').contains(document.activeElement)) renderSaudeView();
     syncLombarClose();
     var imgs = JSON.stringify(Store.all('imagens'));
     if (imgs !== lastImgs) { lastImgs = imgs; lombMedia.forEach(function (f) { f(); }); }
