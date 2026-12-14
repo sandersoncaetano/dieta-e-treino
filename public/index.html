@@ -321,6 +321,7 @@ input[type="date"] { height: 46px; }
 .agua-chips button { flex: none; min-height: 44px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--blue) 40%, var(--line)); background: color-mix(in srgb, var(--blue) 10%, var(--surface)); color: inherit; font: inherit; cursor: pointer; display: grid; gap: 0; padding: 4px 10px; text-align: center; line-height: 1.15; }
 .agua-chips button b { font-size: .85rem; }
 .agua-chips button span { font-size: .72rem; color: var(--muted); }
+.agua-chips button[aria-pressed="true"] { background: var(--blue); color: #fff; border-color: var(--blue); }
 .agua-chips .agua-mais { display: block; background: none; font-size: .85rem; color: var(--muted); }
 .agua .agua-barra { height: 8px; margin: 6px 0; }
 .agua-hist { font-size: .85rem; color: var(--muted); }
@@ -354,6 +355,7 @@ input[type="date"] { height: 46px; }
 .pi-modo { margin: 8px 0; }
 .micro-tab { display: grid; gap: 4px; } .micro-l { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r s'; gap: 0 8px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .micro-l span { grid-area: n; } .micro-l b { grid-area: v; text-align: right; } .micro-l small { grid-area: r; color: var(--muted); } .micro-l i { grid-area: s; font-style: normal; text-align: right; font-size: .85rem; } .micro-l.baixo i { color: var(--amber, #f2b84b); } .micro-l.alto i { color: var(--stop, #f26b6b); } .micro-l.ok i { color: var(--accent); }
 .ficha-sec { border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); padding: 8px 0; } .ficha-sec summary { cursor: pointer; padding: 6px 0; } .ficha-it { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; } .ficha-it > span:first-child { display: grid; } .ficha-it small { color: var(--muted); } .ficha-ac { display: flex; gap: 10px; white-space: nowrap; } .ficha-form { padding: 8px 0; } .pa-form { display: grid; grid-template-columns: 1fr auto 1fr 1fr; gap: 8px; align-items: end; } .pa-x { padding-bottom: 14px; font-size: 1.4rem; color: var(--muted); } .pa-res { display: grid; gap: 8px; margin: 12px 0; } .pa-lista { list-style: none; padding: 0; margin: 8px 0; } .pa-lista li { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .pa-lista small { color: var(--muted); } .pa-lista .pa-ruim b, .pa-lista .pa-atencao b { color: var(--amber, #f2b84b); } .linha { list-style: none; padding: 0; margin: 0; } .linha li { display: grid; grid-template-columns: 5.5em 1fr; gap: 10px; padding: 6px 0; border-left: 2px solid var(--line, rgba(127,127,127,.3)); padding-left: 10px; }
+.agua-ritmo.atras { color: var(--amber, #f2b84b); }
 .uso-cat { margin: 12px 0 2px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); } .uso-l { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .uso-l span { display: grid; } .uso-l small { color: var(--muted); } .uso-l .link { justify-self: start; padding: 2px 0; font-size: .85rem; } .uso-l i { font-style: normal; font-weight: 700; white-space: nowrap; } .uso-l.falta i { color: var(--amber, #f2b84b); }
 .exa-lista { display: grid; gap: 2px; margin-top: 8px; } .exa-m summary { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r r'; gap: 0 8px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); cursor: pointer; list-style: none; } .exa-m summary::-webkit-details-marker { display: none; } .exa-m summary span { grid-area: n; } .exa-m summary b { grid-area: v; text-align: right; } .exa-m summary small { grid-area: r; color: var(--muted); } .exa-m.fora summary b { color: var(--amber, #f2b84b); } .exa-h { margin: 4px 0 8px 16px; color: var(--muted); } .exa-l { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
@@ -8641,6 +8643,40 @@ window.MOVES = (function () {
     Store.set('agua', d, a);
     if (d === foodDate) try { renderFoodSummary(); } catch (e) {}
   }
+  // Lembretes de água: o servidor (pg_cron, a cada 10 min) avisa por push quando o ritmo fica para trás.
+  function aguaLemb() { return Object.assign({ ativo: false, ini: '08:00', fim: '21:00', intervalo: 90, botoes: [] }, Store.get('agua', '_lembrete') || {}); }
+  function aguaMin(hhmm) { var p = String(hhmm || '').split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); }
+  function aguaEsperado(meta) {
+    var l = aguaLemb(), ini = aguaMin(l.ini), fim = aguaMin(l.fim), n = new Date(), m = n.getHours() * 60 + n.getMinutes();
+    if (m <= ini) return 0; return Math.round(meta * Math.min(1, (m - ini) / Math.max(1, fim - ini)));
+  }
+  function aguaLembBox(box) {
+    var l = aguaLemb(), recs = aguaRecs();
+    var at = h('input', { type: 'checkbox', id: 'agua-lemb' }); at.checked = !!l.ativo;
+    var ini = h('input', { type: 'time', id: 'agua-ini', value: l.ini }), fim = h('input', { type: 'time', id: 'agua-fim', value: l.fim });
+    var it = h('select', { id: 'agua-int' }); [[60, '1 h'], [90, '1 h 30'], [120, '2 h'], [180, '3 h']].forEach(function (o) { var op = h('option', { value: String(o[0]), text: 'No máximo a cada ' + o[1] }); if (Number(l.intervalo) === o[0]) op.selected = true; it.appendChild(op); });
+    var pref = recs.filter(function (r) { return r.id === 'stanley' || r.id === 'copo'; }), bts = l.botoes.length ? l.botoes.slice() : (pref.length ? pref : recs.slice(0, 2)).map(function (r) { return r.id; });
+    var chips = h('div', { class: 'agua-chips' });
+    recs.forEach(function (r) {
+      var b = h('button', { type: 'button', 'aria-pressed': String(bts.indexOf(r.id) >= 0), text: r.nome + ' ' + r.ml + ' ml' });
+      b.addEventListener('click', function () { var i = bts.indexOf(r.id); if (i >= 0) bts.splice(i, 1); else { bts.push(r.id); if (bts.length > 2) bts.shift(); } chips.querySelectorAll('button').forEach(function (x, j) { x.setAttribute('aria-pressed', String(bts.indexOf(recs[j].id) >= 0)); }); });
+      chips.appendChild(b);
+    });
+    var msg = h('p', { class: 'side-note', role: 'status' });
+    var sv = h('button', { type: 'button', class: 'go', id: 'agua-lemb-salvar', text: 'Salvar lembretes' });
+    sv.addEventListener('click', function () {
+      var n = Object.assign(aguaLemb(), { ativo: at.checked, ini: ini.value || '08:00', fim: fim.value || '21:00', intervalo: Number(it.value) || 90, botoes: bts, meta: aguaMeta(today) });
+      if (aguaMin(n.fim) - aguaMin(n.ini) < 120) { msg.textContent = 'A janela precisa ter pelo menos 2 horas.'; return; }
+      Store.set('agua', '_lembrete', n);
+      if (n.ativo && window.AlertaPush && window.AlertaPush.disponivel() && window.AlertaPush.permissao() !== 'granted') window.AlertaPush.ativar().then(function (r) { msg.textContent = r === 'ok' ? '✓ Lembretes ligados.' : 'Permita as notificações do Peleja para receber os lembretes.'; });
+      else msg.textContent = n.ativo ? '✓ Lembretes ligados.' : 'Lembretes desligados.';
+    });
+    box.appendChild(h('details', { class: 'mais', id: 'agua-lemb-box' }, h('summary', { text: '🔔 Lembretes ' + (l.ativo ? '(ligados)' : '(desligados)') }),
+      h('label', { class: 'cfg-chk' }, at, h('span', { text: 'Avisar quando eu estiver atrasado no ritmo do dia' })),
+      h('div', { class: 'agua-ed', style: 'grid-template-columns:1fr 1fr' }, h('label', { class: 'field' }, h('span', { text: 'Começa' }), ini), h('label', { class: 'field' }, h('span', { text: 'Termina' }), fim)),
+      it, h('p', { class: 'tip', text: 'Botões na notificação (até 2), para registrar sem abrir o app:' }), chips,
+      h('p', { class: 'tip', text: 'O aviso só vem se você estiver mais de 250 ml atrás do esperado e não tiver registrado água nos últimos 45 minutos.' }), sv, msg));
+  }
   function renderAgua() {
     var box = $('agua-box'); if (!box) return;
     var d = foodDate, tot = aguaTotal(d), meta = aguaMeta(d), regs = aguaDia(d).registros, recs = aguaRecs();
@@ -8648,6 +8684,11 @@ window.MOVES = (function () {
     box.textContent = '';
     box.appendChild(h('div', { class: 'agua-topo' }, h('h2', { text: '💧 Água' + (d === today ? '' : ' em ' + br(d).slice(0, 5)) }), h('b', { text: fmtN(tot / 1000, 1) + ' de ' + fmtN(meta / 1000, 1) + ' L' })));
     box.appendChild(h('div', { class: 'agua-barra', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(meta), 'aria-valuenow': String(tot) }, h('span', { style: 'width:' + Math.min(100, Math.round(tot / meta * 100)) + '%' })));
+    if (d === today) {
+      var esp = aguaEsperado(meta), lb = aguaLemb();
+      if (lb.ativo && lb.meta !== meta) { lb.meta = meta; Store.set('agua', '_lembrete', lb); }
+      if (esp > 0 && tot < meta) box.appendChild(h('p', { class: 'tip agua-ritmo' + (tot < esp - 250 ? ' atras' : ''), text: tot >= esp ? '✓ No ritmo: o esperado até agora era ' + fmtN(esp / 1000, 1) + ' L.' : 'Esperado até agora: ' + fmtN(esp / 1000, 1) + ' L · faltam ' + Math.round((esp - tot) / 50) * 50 + ' ml para entrar no ritmo.' }));
+    }
     if (!aguaEdita) {
       // Compacto: uma linha de botões que rola para o lado; o resto fica em "Mais".
       var g = h('div', { class: 'agua-chips' });
@@ -8661,6 +8702,7 @@ window.MOVES = (function () {
       g.appendChild(mx);
       box.appendChild(g);
       if (!aguaMais) return;
+      aguaLembBox(box);
       var ml = h('input', { id: 'agua-ml', type: 'number', inputmode: 'numeric', min: '1', placeholder: 'Outro (ml)' });
       var mb = h('button', { type: 'button', class: 'howbtn', id: 'agua-ml-go', text: 'Adicionar' });
       mb.addEventListener('click', function () { var v = Math.round(num(ml.value) || 0); if (v > 0) { aguaAdd(d, 'Outro', v); renderAgua(); salvoOk('+' + v + ' ml'); } else ml.focus(); });

@@ -1,6 +1,6 @@
 // Service worker: guarda a página e os arquivos estáticos para abrir rápido e com sinal fraco.
 // Dados e IA sempre vão para a rede.
-const CACHE = 'peleja-v75';
+const CACHE = 'peleja-v76';
 const BASE = ['/', '/index.html', '/plataforma.js', '/manifest.webmanifest', '/icons/app-192.png', '/icons/app-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -40,6 +40,16 @@ function paginaTocou(c) {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: 'Descanso acabou' }; }
+  // Lembrete de água: notificação com botões para registrar sem abrir o app.
+  if (d.tipo === 'agua') {
+    const recs = ((d.dados && d.dados.recs) || []).slice(0, 2);
+    e.waitUntil(self.registration.getNotifications({ tag: 'agua' }).then((ns) => { ns.forEach((n) => n.close()); }).then(() => self.registration.showNotification(d.titulo || 'Hora de beber água', {
+      body: d.corpo || '', tag: 'agua', renotify: true, icon: '/icons/app-192.png', badge: '/icons/app-192.png', timestamp: Date.now(),
+      data: { id: d.id, recs },
+      actions: recs.map((r, i) => ({ action: 'agua' + i, title: '+ ' + r.nome + ' (' + r.ml + ' ml)' }))
+    })).then(() => fetch('/api/push-enviar?ack=' + d.id + '&r=notificacao').catch(() => {})));
+    return;
+  }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
     const vis = cs.filter((c) => c.visibilityState === 'visible');
     const ack = (r) => d.id ? fetch('/api/push-enviar?ack=' + d.id + '&r=' + r).catch(() => {}) : null;
@@ -66,6 +76,21 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
+  const nd = e.notification.data || {};
+  if (e.action && e.action.indexOf('agua') === 0 && nd.id) {
+    const r = (nd.recs || [])[Number(e.action.slice(4))];
+    if (r) {
+      e.waitUntil(fetch('/api/push-enviar?agua=' + nd.id + '&ml=' + r.ml + '&nome=' + encodeURIComponent(r.nome)).then((x) => x.json()).then((j) => {
+        if (j && j.ok) return self.registration.showNotification('💧 +' + r.ml + ' ml registrados', { body: 'Hoje: ' + (j.total / 1000).toFixed(1).replace('.', ',') + ' L', tag: 'agua-ok', silent: true, icon: '/icons/app-192.png', badge: '/icons/app-192.png' })
+          .then(() => new Promise((ok) => setTimeout(ok, 4000))).then(() => self.registration.getNotifications({ tag: 'agua-ok' })).then((ns) => ns.forEach((n) => n.close()));
+      }).catch(() => {}));
+      return;
+    }
+  }
+  if (nd.id && !e.action && String(e.notification.tag) === 'agua') {
+    e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => { const c = cs[0]; if (c) { c.navigate && c.navigate('/#refeicoes'); return c.focus(); } return self.clients.openWindow('/#refeicoes'); }));
+    return;
+  }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
     const c = cs[0];
     return c ? c.focus() : self.clients.openWindow('/#academia');
