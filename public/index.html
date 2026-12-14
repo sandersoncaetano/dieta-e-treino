@@ -9812,7 +9812,7 @@ window.MOVES = (function () {
   function dobraAplica() {
     DOBRA_VIEWS.forEach(function (vid) {
       var v = document.getElementById(vid); if (!v) return;
-      var raizes = [v].concat(Array.prototype.slice.call(v.querySelectorAll(':scope > [role="tabpanel"]')));
+      var raizes = [v].concat(Array.prototype.slice.call(v.querySelectorAll('[role="tabpanel"]')));
       raizes.forEach(function (r) {
         var primeiro = true;
         Array.prototype.forEach.call(r.children, function (el) {
