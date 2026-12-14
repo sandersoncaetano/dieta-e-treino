@@ -1559,13 +1559,13 @@ var Store = (function () {
     // suspenso dava som cortado, atrasado ou nenhum: retoma primeiro e só então agenda os bipes.
     function toca() {
       var t0 = audio.currentTime + .05;
-      // Alto-falante de celular rende mais entre 2 e 3 kHz; volume linear (antes era ao quadrado: 80% virava 58%).
-      [0, .32, .64, .96].forEach(function (d, i) {
+      // Três bipes de 1320 Hz, volume ao quadrado (mais suave). O de 4 bipes em 2 a 2,6 kHz ficou irritante.
+      [0, .35, .7].forEach(function (d) {
         try {
           var o = audio.createOscillator(), g = audio.createGain();
-          o.type = 'square'; o.frequency.value = i % 2 ? 2000 : 2600; g.gain.value = Math.min(1, vol);
+          o.type = 'square'; o.frequency.value = 1320; g.gain.value = .9 * vol * vol;
           o.connect(g); g.connect(audio.destination);
-          o.start(t0 + d); o.stop(t0 + d + .26);
+          o.start(t0 + d); o.stop(t0 + d + .28);
         } catch (e) {}
       });
     }
