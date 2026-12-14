@@ -353,6 +353,7 @@ input[type="date"] { height: 46px; }
 .ag-box { margin: 10px 0; display: grid; gap: 8px; } .ag-row { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: center; } .ag-row select { min-height: 44px; width: 100%; } .ag-row.hoje .ag-dia { color: var(--accent); font-weight: 700; } .ag-box .link { justify-self: start; } .ag-acoes { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .pi-modo { margin: 8px 0; }
 .micro-tab { display: grid; gap: 4px; } .micro-l { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r s'; gap: 0 8px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .micro-l span { grid-area: n; } .micro-l b { grid-area: v; text-align: right; } .micro-l small { grid-area: r; color: var(--muted); } .micro-l i { grid-area: s; font-style: normal; text-align: right; font-size: .85rem; } .micro-l.baixo i { color: var(--amber, #f2b84b); } .micro-l.alto i { color: var(--stop, #f26b6b); } .micro-l.ok i { color: var(--accent); }
+.uso-cat { margin: 12px 0 2px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); } .uso-l { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .uso-l span { display: grid; } .uso-l small { color: var(--muted); } .uso-l i { font-style: normal; font-weight: 700; white-space: nowrap; } .uso-l.falta i { color: var(--amber, #f2b84b); }
 .exa-lista { display: grid; gap: 2px; margin-top: 8px; } .exa-m summary { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r r'; gap: 0 8px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); cursor: pointer; list-style: none; } .exa-m summary::-webkit-details-marker { display: none; } .exa-m summary span { grid-area: n; } .exa-m summary b { grid-area: v; text-align: right; } .exa-m summary small { grid-area: r; color: var(--muted); } .exa-m.fora summary b { color: var(--amber, #f2b84b); } .exa-h { margin: 4px 0 8px 16px; color: var(--muted); } .exa-l { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
 .tr-dia { font-weight: 800; font-size: .85rem; line-height: 1.2; }
@@ -928,6 +929,7 @@ input, textarea { padding: 10px 12px; }
     </section>
     <section class="panel" id="hc-box"></section>
     <section class="panel" id="med-box"></section>
+    <section class="panel" id="uso-box"></section>
     <section class="panel" id="exa-box"></section>
   </section>
 
@@ -1088,7 +1090,7 @@ input, textarea { padding: 10px 12px; }
 
 <script>
 var Store = (function () {
-  var COLLS = ['treinos', 'cardio', 'lombar', 'cargas', 'imagens', 'refeicoes', 'descansos', 'dias', 'peso', 'strava', 'receitas', 'analises', 'medidas', 'composicao', 'saude_dia', 'semanas', 'fechamentos', 'treinador', 'alimentos', 'agua', 'eventos', 'perfil', 'hc_ignorar', 'exames'];
+  var COLLS = ['treinos', 'cardio', 'lombar', 'cargas', 'imagens', 'refeicoes', 'descansos', 'dias', 'peso', 'strava', 'receitas', 'analises', 'medidas', 'composicao', 'saude_dia', 'semanas', 'fechamentos', 'treinador', 'alimentos', 'agua', 'eventos', 'perfil', 'hc_ignorar', 'exames', 'medstack'];
   var KEY = 'caderno-treino';
   var cache = {}; COLLS.forEach(function (c) { cache[c] = {}; });
   var subs = [], db = null, mode = 'loading';
@@ -7966,6 +7968,54 @@ window.MOVES = (function () {
     massa: /^(vitamina_d|testosterona_total|testosterona_livre|shbg|cpk|creatinina|tfg|ureia|albumina|ferritina|hemoglobina|tsh|t4_livre|zinco|magnesio|calcio|potassio|vitamina_b12|igf_?1|cortisol|pcr)$/
   };
   function exaFora(x) { return x.valor !== null && ((x.ref_min !== null && x.valor < x.ref_min) || (x.ref_max !== null && x.valor > x.ref_max)); }
+  /* Remédios e suplementos que vêm do MedStack (só leitura: quem manda é o app do celular). */
+  var USO_CAT = { medicamento: 'Remédios', suplemento: 'Suplementos', vitamina: 'Vitaminas' };
+  function usoCopiaChave(bt, msg) {
+    if (!window.Plataforma) { msg.textContent = 'Entre na sua conta para pegar a chave.'; return; }
+    bt.disabled = true;
+    window.Plataforma.api('/api/saude', {}).then(function (j) {
+      return (navigator.clipboard ? navigator.clipboard.writeText(j.chave) : Promise.reject()).then(function () {
+        msg.textContent = '✓ Chave copiada. No MedStack: Configurações › Peleja, cole a chave e toque em Conectar ao Peleja.';
+      }, function () { msg.textContent = 'Chave: ' + j.chave; });
+    }).catch(function () { msg.textContent = 'Não consegui pegar a chave agora.'; }).then(function () { bt.disabled = false; });
+  }
+  function renderUso() {
+    var box = $('uso-box'); if (!box) return;
+    box.textContent = '';
+    box.appendChild(h('h2', { text: '💊 Remédios e suplementos' }));
+    var m = Store.get('medstack', 'atual'), msg = h('p', { class: 'side-note', role: 'status' });
+    var bt = h('button', { type: 'button', class: m ? 'link' : 'go', text: m ? 'Copiar a chave de novo' : 'Copiar chave para o MedStack' });
+    bt.addEventListener('click', function () { usoCopiaChave(bt, msg); });
+    if (!m) {
+      box.appendChild(h('p', { class: 'lede', text: 'O MedStack envia para cá o que você toma e as doses marcadas. Os alarmes continuam só no celular.' }));
+      box.appendChild(bt); box.appendChild(msg); return;
+    }
+    var hoje = Store.day(), ini = addDias(hoje, -6), itens = (m.itens || []), hor = (m.horarios || []).filter(function (x) { return x.active !== false; }), doses = m.doses || [];
+    var tomou = {}; doses.forEach(function (d) { if (d.status === 'taken') tomou[d.scheduleId + '|' + d.date] = 1; });
+    var dow = function (d) { return new Date(d + 'T12:00:00').getDay(); };
+    var grupos = {}, pausados = [];
+    itens.forEach(function (it) {
+      if (it.status !== 'ativo') { pausados.push(it); return; }
+      var hs = hor.filter(function (x) { return x.itemId === it.id; }).sort(function (a, b) { return a.timeHHMM < b.timeHHMM ? -1 : 1; });
+      var esp = 0, ok = 0, criado = it.createdAt ? new Date(it.createdAt).toISOString().slice(0, 10) : '0';
+      hs.forEach(function (x) { for (var i = 0; i < 7; i++) { var d = addDias(ini, i); if (d < criado || (x.daysOfWeek || []).indexOf(dow(d)) < 0) continue; esp++; if (tomou[x.id + '|' + d]) ok++; } });
+      var dose = hs.map(function (x) { var dias = (x.daysOfWeek || []).length; return fmtN(x.doseQty, x.doseQty % 1 ? 1 : 0) + ' ' + x.doseUnit + ' às ' + x.timeHHMM + (dias && dias < 7 ? ' (' + dias + 'x/sem)' : ''); }).join(' · ');
+      var est = it.stockQty != null && it.stockAlert != null && it.stockQty <= it.stockAlert;
+      (grupos[it.category] = grupos[it.category] || []).push(h('div', { class: 'uso-l' + (esp && ok < esp ? ' falta' : '') },
+        h('span', {}, h('b', { text: it.name }), h('small', { text: (it.brand ? it.brand + ' · ' : '') + (dose || 'sem horário') + (est ? ' · estoque baixo (' + it.stockQty + ')' : '') })),
+        h('i', { text: esp ? ok + '/' + esp : '—', title: 'Doses tomadas nos últimos 7 dias' })));
+    });
+    var tem = false;
+    ['medicamento', 'suplemento', 'vitamina'].concat(Object.keys(grupos)).forEach(function (c, i, arr) {
+      if (!grupos[c] || arr.indexOf(c) !== i) return; tem = true;
+      box.appendChild(h('p', { class: 'uso-cat', text: USO_CAT[c] || c }));
+      grupos[c].forEach(function (el) { box.appendChild(el); });
+    });
+    if (!tem) box.appendChild(h('p', { class: 'tip', text: 'Nenhum item ativo no MedStack.' }));
+    box.appendChild(h('p', { class: 'tip', text: 'Número à direita: doses marcadas como tomadas nos últimos 7 dias. Último envio do MedStack: ' + (m.recebido ? new Date(m.recebido).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—') + '. Para mudar algo, use o MedStack.' }));
+    if (pausados.length) box.appendChild(h('details', { class: 'mais' }, h('summary', { text: 'Pausados ou suspensos (' + pausados.length + ')' }), h('p', { class: 'tip', text: pausados.map(function (x) { return x.name; }).join(', ') })));
+    box.appendChild(h('div', { class: 'cfg-acoes' }, bt)); box.appendChild(msg);
+  }
   function renderExames() {
     var box = $('exa-box'); if (!box) return;
     box.textContent = '';
@@ -8036,6 +8086,7 @@ window.MOVES = (function () {
   }
   function renderPeso() {
     try { renderExames(); } catch (e) {}
+    try { renderUso(); } catch (e) {}
     var inp = $('peso-kg');
     var w = pesoWeek(foodDate), box = $('peso-info');
     var feito = w.dias.filter(function (k) { return Store.get('peso', k); });

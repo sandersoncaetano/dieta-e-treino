@@ -196,7 +196,15 @@ export default rota(async (req, res) => {
     const r = await banco('saude_tokens?select=user_id&token=eq.' + enc(String(chave)));
     if (!r || !r[0]) return responde(res, 401, { erro: 'Chave inválida' });
     const uid = r[0].user_id;
-    const resultado = await recebe(uid, await corpo(req));
+    const p = await corpo(req);
+    // MedStack (app de remédios): guarda itens, horários e doses num único documento.
+    if (p && p.medstack) {
+      const m = p.medstack, lim = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
+      await grava(uid, 'medstack', { atual: { itens: lim(m.itens, 300), horarios: lim(m.horarios, 1000), doses: lim(m.doses, 5000), enviado: m.enviado || null, recebido: new Date().toISOString() } });
+      await banco('saude_tokens?user_id=eq.' + uid, { method: 'PATCH', body: JSON.stringify({ ultimo_envio: new Date().toISOString() }), headers: { Prefer: 'return=minimal' } });
+      return responde(res, 200, { ok: true, itens: lim(m.itens, 300).length });
+    }
+    const resultado = await recebe(uid, p);
     await banco('saude_tokens?user_id=eq.' + uid, { method: 'PATCH', body: JSON.stringify({ ultimo_envio: new Date().toISOString() }), headers: { Prefer: 'return=minimal' } });
     return responde(res, 200, { ok: true, ...resultado });
   }
