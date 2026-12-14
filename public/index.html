@@ -8076,16 +8076,41 @@ window.MOVES = (function () {
       var add = h('button', { type: 'button', class: 'howbtn', text: '+ Adicionar' });
       add.addEventListener('click', function () { form({}, -1); });
       d.appendChild(add);
+      if (k === 'imagem') {
+        // Lê o laudo (foto ou PDF) com a IA e preenche nome, data e resultado.
+        var fi = h('input', { type: 'file', accept: 'image/*,application/pdf', multiple: '', hidden: '' }), lm = h('p', { class: 'side-note', role: 'status' });
+        var lb = h('button', { type: 'button', class: 'howbtn', text: '📷 Ler laudo (foto ou PDF)' });
+        lb.addEventListener('click', function () { fi.click(); });
+        fi.addEventListener('change', function () {
+          var arqs = Array.prototype.slice.call(fi.files || []); fi.value = ''; if (!arqs.length) return;
+          if (arqs.some(function (f) { return f.type === 'application/pdf' && f.size > 3e6; })) { lm.textContent = 'O PDF passa de 3 MB. Mande fotos das páginas.'; return; }
+          lb.disabled = true; lm.textContent = 'Lendo o laudo…';
+          Store.sample().then(function (sample) {
+            if (!sample) throw new Error('indisponivel');
+            return Promise.all(arqs.map(function (f) { return f.type === 'application/pdf' ? f : shrink(f, 1600, .9).then(toBlob).catch(function () { return f; }); }))
+              .then(function (bs) { return sample.json('Você está lendo o laudo de um exame de imagem ou procedimento (tomografia, ressonância, ultrassom, raio-x, endoscopia, espirometria, eletrocardiograma etc.). ' +
+                'Responda só com JSON: {"nome":"nome do exame, curto (ex.: Ressonância magnética da coluna lombar)","data":"DD/MM/AAAA da realização","resultado":"resumo fiel em português simples, até 700 caracteres: indicação, a impressão/conclusão do laudo e os achados relevantes; não invente nem interprete além do laudo"}', { modelTier: 'default', cache: false, images: bs }); });
+          }).then(function (r) {
+            if (!r || !r.nome) throw new Error('vazio');
+            form({ nome: String(r.nome).slice(0, 120), data: String(r.data || '').slice(0, 10), resultado: String(r.resultado || '').slice(0, 900) }, -1);
+            lm.textContent = 'Confira e toque em Salvar.';
+          }).catch(function (e) { lm.textContent = e && e.message === 'indisponivel' ? 'A IA não está disponível agora.' : 'Não consegui ler o laudo. Tente uma foto mais nítida.'; })
+            .then(function () { lb.disabled = false; });
+        });
+        d.appendChild(lb); d.appendChild(fi); d.appendChild(lm);
+      }
       function form(x, idx) {
+        d.querySelectorAll('.ficha-form').forEach(function (x0) { x0.remove(); });
         var fr = h('div', { class: 'ficha-form' }), ins = {};
         sec[2].forEach(function (c) { var inp = c[0] === 'resultado' || c[0] === 'obs' ? h('textarea', { rows: '2', placeholder: c[2] }) : h('input', { type: 'text', placeholder: c[2] }); inp.value = x[c[0]] || ''; ins[c[0]] = inp; fr.appendChild(h('label', { class: 'field' }, h('span', { text: c[1] }), inp)); });
         var ok = h('button', { type: 'button', class: 'go', text: 'Salvar' }), cx = h('button', { type: 'button', class: 'link', text: 'Cancelar' });
         ok.addEventListener('click', function () {
-          var n = {}; Object.keys(ins).forEach(function (c) { var v = ins[c].value.trim(); if (v) n[c] = v.slice(0, 400); });
+          var n = {}; Object.keys(ins).forEach(function (c) { var v = ins[c].value.trim(); if (v) n[c] = v.slice(0, 1000); });
           if (!n[sec[2][0][0]]) { ins[sec[2][0][0]].focus(); return; }
           var g = fichaGet(); if (idx >= 0) g[k][idx] = n; else g[k].push(n); fichaSet(g); renderFicha();
         });
         cx.addEventListener('click', function () { fr.remove(); add.hidden = false; });
+        ins[sec[2][0][0]].setAttribute('maxlength', '200'); if (ins.resultado) ins.resultado.rows = 6;
         fr.appendChild(h('div', { class: 'cfg-acoes' }, ok, cx));
         add.hidden = true; d.insertBefore(fr, add); d.open = true; var p0 = fr.querySelector('input,textarea'); if (p0) p0.focus();
       }
