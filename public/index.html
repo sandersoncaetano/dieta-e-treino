@@ -8025,8 +8025,10 @@ window.MOVES = (function () {
       if (it.status !== 'ativo') { pausados.push(it); return; }
       var hs = hor.filter(function (x) { return x.itemId === it.id; }).sort(function (a, b) { return a.timeHHMM < b.timeHHMM ? -1 : 1; });
       var esp = 0, ok = 0, criado = it.createdAt ? new Date(it.createdAt).toISOString().slice(0, 10) : '0';
-      hs.forEach(function (x) { for (var i = 0; i < 7; i++) { var d = addDias(ini, i); if (d < criado || (x.daysOfWeek || []).indexOf(dow(d)) < 0) continue; esp++; if (tomou[x.id + '|' + d]) ok++; } });
-      var dose = hs.map(function (x) { var dias = (x.daysOfWeek || []).length; return fmtN(x.doseQty, x.doseQty % 1 ? 1 : 0) + ' ' + x.doseUnit + ' às ' + x.timeHHMM + (dias && dias < 7 ? ' (' + dias + 'x/sem)' : ''); }).join(' · ');
+      var vale = function (x, d) { if (x.intervalDays && x.startDate) { var n = Math.round((new Date(d + 'T12:00:00') - new Date(x.startDate + 'T12:00:00')) / 864e5); return n >= 0 && n % x.intervalDays === 0; } return (x.daysOfWeek || []).indexOf(dow(d)) >= 0; };
+      // Itens a cada N dias (ex.: quinzenal) olham a janela de um ciclo inteiro, não só 7 dias.
+      hs.forEach(function (x) { var jan = Math.max(7, x.intervalDays || 0); for (var i = 0; i < jan; i++) { var d = addDias(hoje, -i); if (d < criado || !vale(x, d)) continue; esp++; if (tomou[x.id + '|' + d]) ok++; } });
+      var dose = hs.map(function (x) { var dias = (x.daysOfWeek || []).length; return fmtN(x.doseQty, x.doseQty % 1 ? 1 : 0) + ' ' + x.doseUnit + ' às ' + x.timeHHMM + (x.intervalDays ? ' (a cada ' + x.intervalDays + ' dias)' : dias && dias < 7 ? ' (' + dias + 'x/sem)' : ''); }).join(' · ');
       var est = it.stockQty != null && it.stockAlert != null && it.stockQty <= it.stockAlert;
       var info = h('span', {}, h('b', { text: it.name }), h('small', { text: (it.brand ? it.brand + ' · ' : '') + (dose || 'sem horário') + (est ? ' · estoque baixo (' + it.stockQty + ')' : '') }));
       if (it.category !== 'medicamento') {
@@ -8048,7 +8050,7 @@ window.MOVES = (function () {
       grupos[c].forEach(function (el) { box.appendChild(el); });
     });
     if (!tem) box.appendChild(h('p', { class: 'tip', text: 'Nenhum item ativo no MedStack.' }));
-    box.appendChild(h('p', { class: 'tip', text: 'Número à direita: doses marcadas como tomadas nos últimos 7 dias. Último envio do MedStack: ' + (m.recebido ? new Date(m.recebido).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—') + '. Para mudar algo, use o MedStack.' }));
+    box.appendChild(h('p', { class: 'tip', text: 'Número à direita: doses marcadas como tomadas nos últimos 7 dias (itens a cada N dias: no último ciclo). Último envio do MedStack: ' + (m.recebido ? new Date(m.recebido).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—') + '. Para mudar algo, use o MedStack.' }));
     if (pausados.length) box.appendChild(h('details', { class: 'mais' }, h('summary', { text: 'Pausados ou suspensos (' + pausados.length + ')' }), h('p', { class: 'tip', text: pausados.map(function (x) { return x.name; }).join(', ') })));
     box.appendChild(h('div', { class: 'cfg-acoes' }, bt)); box.appendChild(msg);
   }
