@@ -2385,7 +2385,8 @@ window.MOVES = (function () {
   function commit(s) { s.atualizado = new Date().toISOString(); Store.set('treinos', sid(), s); }
   // Exercícios de outros treinos acrescentados ao treino do dia (pendentes da semana).
   function exPorId(id) { var x = null; Object.keys(TREINOS).forEach(function (k) { TREINOS[k].ex.forEach(function (e) { if (e.id === id) x = Object.assign({ de: k }, e); }); }); return x; }
-  function extrasDe(s) { return (s.extras || []).map(function (x) { return exPorId(x.id); }).filter(Boolean); }
+  // Extras: pendentes de outros treinos ({id, de}) ou exercício avulso só deste dia ({id, ex}).
+  function extrasDe(s) { return (s.extras || []).map(function (x) { return x.ex ? Object.assign({ avulso: true }, x.ex) : exPorId(x.id); }).filter(Boolean); }
   function exDoDia(s) { var ids = {}; TREINOS[sel].ex.forEach(function (e) { ids[e.id] = 1; }); return TREINOS[sel].ex.concat(extrasDe(s || session()).filter(function (e) { return !ids[e.id]; })); }
   // Pendentes: exercícios de treinos feitos nesta semana, antes do dia, que ficaram sem fazer ou incompletos
   // (puladas contam como não feitas) e que ainda não foram compensados em outro dia da semana.
@@ -2813,6 +2814,51 @@ window.MOVES = (function () {
     var dl = $('gym-del'); if (dl) dl.hidden = !Store.get('treinos', sid());
   }
 
+  // Exercício avulso: entra só na sessão de hoje (em extras), sem mexer na ficha.
+  function buscaExHoje() {
+    var bx = h('div', { class: 'cfg-ov fi-busca', role: 'dialog', 'aria-label': 'Adicionar exercício só hoje' }), bb = h('div', { class: 'cfg-box' });
+    bx.appendChild(bb); document.body.appendChild(bx);
+    var q = h('input', { type: 'search', id: 'gx-q', placeholder: 'Ex.: supino, remada, glúteo', autocomplete: 'off' });
+    var x = h('button', { type: 'button', class: 'cfg-x', 'aria-label': 'Voltar', text: '✕' }); x.addEventListener('click', function () { bx.remove(); });
+    var res = h('div', { class: 'fi-res' }), st = h('p', { class: 'tip', text: 'Carregando a base de exercícios…' });
+    bb.appendChild(h('div', { class: 'cfg-top' }, h('h1', { text: 'Exercício só hoje' }), x));
+    bb.appendChild(q); bb.appendChild(st); bb.appendChild(res);
+    var APP = exDoApp(), lista = APP.slice();
+    var noDia = function (id) { return exDoDia().some(function (z) { return z.id === id; }); };
+    function poe(it) {
+      var e = it.app ? { id: it.id, name: it.n } : it.cat ? { id: it.id, name: it.n, cat: it.id, img: it.img } : { id: it.id, name: it.n, proprio: true };
+      e.sets = 3; e.reps = '10 a 12'; e.r = 12; e.kg = null;
+      if (it.unit) e.unit = it.unit; if (it.step) e.step = it.step;
+      if (!it.app && it.eq === 'halteres') { e.unit = 'por halter'; e.step = 2; }
+      if (noDia(e.id)) { st.textContent = 'Esse exercício já está no treino de hoje.'; return; }
+      var c2 = session(); c2.extras = (c2.extras || []).concat([{ id: e.id, ex: e }]); commit(c2);
+      bx.remove(); renderGym();
+      var el = document.querySelector('.lift[data-ex="' + e.id + '"]'); if (el) el.scrollIntoView({ block: 'center' });
+    }
+    function mostra() {
+      var k = normTxt(q.value), ws = k ? k.split(' ') : [];
+      res.textContent = '';
+      var achou = lista.filter(function (y) { return ws.every(function (w) { return y.k.indexOf(w) >= 0; }); });
+      function nota(y) { var n = normTxt(y.n); return (y.app ? 0 : 4) + (n.indexOf(k) === 0 ? 0 : n.indexOf(k) > 0 ? 1 : 2); }
+      achou.sort(function (a, b) { return nota(a) - nota(b) || a.n.length - b.n.length; });
+      achou.slice(0, 40).forEach(function (y) {
+        var ja = noDia(y.id);
+        var b = h('button', { type: 'button', class: 'fi-item' + (ja ? ' ja' : '') }, miniEx(y.id, y.img, y.n),
+          h('span', {}, h('b', { text: y.n }), h('small', { text: ja ? '✓ Já está no treino de hoje' : y.app ? 'Com animação do app' : [(y.g || []).join(', '), y.eq].filter(Boolean).join(' · ') })));
+        b.addEventListener('click', function () { verEx(y, ja ? null : ['+ Fazer hoje', function () { poe(y); }]); });
+        res.appendChild(b);
+      });
+      if (q.value.trim().length >= 3) {
+        var nomeP = q.value.trim().slice(0, 60), own = h('button', { type: 'button', class: 'howbtn', text: 'Usar "' + nomeP + '" (exercício próprio)' });
+        own.addEventListener('click', function () { poe({ id: 'p_' + normTxt(nomeP).replace(/ /g, '_').slice(0, 40), n: nomeP.charAt(0).toUpperCase() + nomeP.slice(1) }); });
+        res.appendChild(own);
+      }
+      if (!achou.length && k) res.insertBefore(h('p', { class: 'tip', text: 'Nada encontrado. Tente outra palavra ou use o nome que digitou.' }), res.firstChild);
+    }
+    q.addEventListener('input', mostra); mostra(); setTimeout(function () { q.focus(); }, 50);
+    catalogo().then(function (c) { lista = APP.concat(c.ex.map(function (y) { return Object.assign({ cat: 1 }, y); })); st.textContent = c.ex.length + ' exercícios na base.'; mostra(); })
+      .catch(function () { st.textContent = 'Sem conexão para carregar a base. Dá para usar os exercícios do app ou digitar o nome.'; });
+  }
   function renderGym() {
     var box = $('gym'); box.textContent = '';
     var tr = TREINOS[sel], s = session();
@@ -2854,7 +2900,7 @@ window.MOVES = (function () {
     // Extras: exercícios pendentes de outros dias da semana, acrescentados a este treino.
     var ext = extrasDe(s).filter(function (e) { return !tr.ex.some(function (x) { return x.id === e.id; }); });
     if (ext.length) {
-      box.appendChild(h('h3', { class: 'gym-extra-tit', text: 'Pendentes da semana acrescentados' }));
+      box.appendChild(h('h3', { class: 'gym-extra-tit', text: 'Acrescentados hoje' }));
       ext.forEach(function (ex) {
         var c = exCard(ex); cards.push(c);
         var it = s.itens[ex.id];
@@ -2863,7 +2909,7 @@ window.MOVES = (function () {
           rmx.addEventListener('click', function () { var c2 = session(); c2.extras = (c2.extras || []).filter(function (x) { return x.id !== ex.id; }); if (c2.itens[ex.id] && !c2.itens[ex.id].series) delete c2.itens[ex.id]; commit(c2); renderGym(); });
           c.appendChild(rmx);
         }
-        c.insertBefore(h('p', { class: 'tip gym-extra-de', text: 'Do treino ' + ex.de + ' (' + TREINOS[ex.de].name + ')' }), c.firstChild);
+        c.insertBefore(h('p', { class: 'tip gym-extra-de', text: ex.avulso ? 'Só hoje · fora da ficha' : 'Pendente do treino ' + ex.de + ' (' + (TREINOS[ex.de] ? TREINOS[ex.de].name : '') + ')' }), c.firstChild);
         box.appendChild(c);
       });
     }
@@ -2883,6 +2929,10 @@ window.MOVES = (function () {
       }
       box.appendChild(pb);
     }
+    var addHoje = h('button', { type: 'button', class: 'howbtn', id: 'gym-add-hoje', text: '+ Adicionar exercício só hoje' });
+    addHoje.addEventListener('click', buscaExHoje);
+    box.appendChild(h('div', { class: 'tr-acoes' }, addHoje));
+    box.appendChild(h('p', { class: 'tip', text: 'Aparelho ocupado ou sobrou tempo? Acrescente um exercício só neste treino; a ficha não muda. Para deixar um da ficha para depois, use Pular exercício.' }));
     box.appendChild(irBtn('ir-atual-fim'));
     var min = h('input', { id: 'gym-min', type: 'number', inputmode: 'numeric', min: '0', placeholder: 'Do relógio' });
     if (s.minutos) min.value = s.minutos;
