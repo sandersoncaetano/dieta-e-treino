@@ -8143,6 +8143,7 @@ window.MOVES = (function () {
     var ob = h('input', { type: 'text', placeholder: 'Ex.: depois do café, braço esquerdo', maxlength: '120' });
     var msg = h('p', { class: 'side-note', role: 'status' });
     var sv = h('button', { type: 'button', class: 'go', id: 'pa-salvar', text: 'Salvar medida' });
+    [si, di, pu].forEach(function (x) { x.addEventListener('input', function () { msg.textContent = ''; }); });
     sv.addEventListener('click', function () {
       var s0 = num(si.value), d0 = num(di.value), p0 = num(pu.value);
       if (!(s0 >= 60 && s0 <= 260) || !(d0 >= 30 && d0 <= 160) || d0 >= s0) { msg.textContent = 'Confira os valores: máxima (sistólica) entre 60 e 260 e mínima (diastólica) menor que ela.'; return; }
