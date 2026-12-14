@@ -353,7 +353,7 @@ input[type="date"] { height: 46px; }
 .ag-box { margin: 10px 0; display: grid; gap: 8px; } .ag-row { display: grid; grid-template-columns: 82px 1fr auto; gap: 8px; align-items: center; } .ag-row select { min-height: 44px; width: 100%; } .ag-row.hoje .ag-dia { color: var(--accent); font-weight: 700; } .ag-box .link { justify-self: start; } .ag-acoes { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .pi-modo { margin: 8px 0; }
 .micro-tab { display: grid; gap: 4px; } .micro-l { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r s'; gap: 0 8px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .micro-l span { grid-area: n; } .micro-l b { grid-area: v; text-align: right; } .micro-l small { grid-area: r; color: var(--muted); } .micro-l i { grid-area: s; font-style: normal; text-align: right; font-size: .85rem; } .micro-l.baixo i { color: var(--amber, #f2b84b); } .micro-l.alto i { color: var(--stop, #f26b6b); } .micro-l.ok i { color: var(--accent); }
-.uso-cat { margin: 12px 0 2px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); } .uso-l { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .uso-l span { display: grid; } .uso-l small { color: var(--muted); } .uso-l i { font-style: normal; font-weight: 700; white-space: nowrap; } .uso-l.falta i { color: var(--amber, #f2b84b); }
+.uso-cat { margin: 12px 0 2px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); } .uso-l { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .uso-l span { display: grid; } .uso-l small { color: var(--muted); } .uso-l .link { justify-self: start; padding: 2px 0; font-size: .85rem; } .uso-l i { font-style: normal; font-weight: 700; white-space: nowrap; } .uso-l.falta i { color: var(--amber, #f2b84b); }
 .exa-lista { display: grid; gap: 2px; margin-top: 8px; } .exa-m summary { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r r'; gap: 0 8px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); cursor: pointer; list-style: none; } .exa-m summary::-webkit-details-marker { display: none; } .exa-m summary span { grid-area: n; } .exa-m summary b { grid-area: v; text-align: right; } .exa-m summary small { grid-area: r; color: var(--muted); } .exa-m.fora summary b { color: var(--amber, #f2b84b); } .exa-h { margin: 4px 0 8px 16px; color: var(--muted); } .exa-l { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
 .tr-dia { font-weight: 800; font-size: .85rem; line-height: 1.2; }
@@ -1090,7 +1090,7 @@ input, textarea { padding: 10px 12px; }
 
 <script>
 var Store = (function () {
-  var COLLS = ['treinos', 'cardio', 'lombar', 'cargas', 'imagens', 'refeicoes', 'descansos', 'dias', 'peso', 'strava', 'receitas', 'analises', 'medidas', 'composicao', 'saude_dia', 'semanas', 'fechamentos', 'treinador', 'alimentos', 'agua', 'eventos', 'perfil', 'hc_ignorar', 'exames', 'medstack'];
+  var COLLS = ['treinos', 'cardio', 'lombar', 'cargas', 'imagens', 'refeicoes', 'descansos', 'dias', 'peso', 'strava', 'receitas', 'analises', 'medidas', 'composicao', 'saude_dia', 'semanas', 'fechamentos', 'treinador', 'alimentos', 'agua', 'eventos', 'perfil', 'hc_ignorar', 'exames', 'medstack', 'suplementos'];
   var KEY = 'caderno-treino';
   var cache = {}; COLLS.forEach(function (c) { cache[c] = {}; });
   var subs = [], db = null, mode = 'loading';
@@ -7979,6 +7979,24 @@ window.MOVES = (function () {
       }, function () { msg.textContent = 'Chave: ' + j.chave; });
     }).catch(function () { msg.textContent = 'Não consegui pegar a chave agora.'; }).then(function () { bt.disabled = false; });
   }
+  var SUP_CHAVES = 'vita (vitamina A, µg), vitd (vitamina D, µg; 40 UI = 1 µg), vite (vitamina E, mg), vitc (mg), b1 (mg), b2 (mg), b3 (niacina, mg), b5 (ácido pantotênico, mg), b6 (mg), b7 (biotina, µg; 1 mg = 1000 µg), fol (ácido fólico/B9, µg), b12 (µg), ca (cálcio, mg), mg (magnésio, mg), fe (ferro, mg), zn (zinco, mg), se (selênio, µg), k (potássio, mg), p (fósforo, mg), o3 (ômega 3 EPA+DHA, mg)';
+  function supLeRotulo(it, unid, arqs, msg) {
+    var pr = 'Você está lendo o rótulo de um suplemento ("' + it.name + '"). A pessoa toma em unidades de "' + unid + '". ' +
+      'Calcule a quantidade de cada nutriente em UMA unidade de "' + unid + '" (se o rótulo dá a porção de várias unidades, divida; se a porção é "uma dose" de N cápsulas e a unidade é cápsula, divida por N). ' +
+      'Use só estas chaves: ' + SUP_CHAVES + '. Converta para a unidade indicada. Ignore o que não estiver na lista (cobre, cromo, iodo, aminoácidos, ervas). Não invente valores. ' +
+      'Responda só com JSON: {"por":"' + unid + '","porcao_rotulo":"texto curto da porção do rótulo","nutr":{"chave":numero}}';
+    msg.textContent = 'Lendo o rótulo…';
+    return Store.sample().then(function (sample) {
+      if (!sample) throw new Error('indisponivel');
+      return Promise.all(arqs.map(function (f) { return f.type === 'application/pdf' ? f : shrink(f, 1600, .9).then(toBlob).catch(function () { return f; }); }))
+        .then(function (bs) { return sample.json(pr, { modelTier: 'default', cache: false, images: bs }); });
+    }).then(function (r) {
+      var n = {}; Object.keys((r && r.nutr) || {}).forEach(function (k) { var v = Number(r.nutr[k]); if (isFinite(v) && v > 0) n[k] = Math.round(v * 1000) / 1000; });
+      if (!Object.keys(n).length) throw new Error('vazio');
+      Store.set('suplementos', String(it.id), { nome: it.name, por: unid, porcao_rotulo: String(r.porcao_rotulo || '').slice(0, 80), nutr: n, atualizado: new Date().toISOString() });
+      msg.textContent = '✓ Composição de ' + it.name + ' salva.';
+    }).catch(function (e) { msg.textContent = e && e.message === 'vazio' ? 'Não achei vitaminas ou minerais nesse rótulo.' : 'Não consegui ler o rótulo agora.'; });
+  }
   function renderUso() {
     var box = $('uso-box'); if (!box) return;
     box.textContent = '';
@@ -8001,9 +8019,18 @@ window.MOVES = (function () {
       hs.forEach(function (x) { for (var i = 0; i < 7; i++) { var d = addDias(ini, i); if (d < criado || (x.daysOfWeek || []).indexOf(dow(d)) < 0) continue; esp++; if (tomou[x.id + '|' + d]) ok++; } });
       var dose = hs.map(function (x) { var dias = (x.daysOfWeek || []).length; return fmtN(x.doseQty, x.doseQty % 1 ? 1 : 0) + ' ' + x.doseUnit + ' às ' + x.timeHHMM + (dias && dias < 7 ? ' (' + dias + 'x/sem)' : ''); }).join(' · ');
       var est = it.stockQty != null && it.stockAlert != null && it.stockQty <= it.stockAlert;
+      var info = h('span', {}, h('b', { text: it.name }), h('small', { text: (it.brand ? it.brand + ' · ' : '') + (dose || 'sem horário') + (est ? ' · estoque baixo (' + it.stockQty + ')' : '') }));
+      if (it.category !== 'medicamento') {
+        var comp = Store.get('suplementos', String(it.id)), unid = String((hs[0] && hs[0].doseUnit) || 'dose').replace(/s$/, '');
+        var fi = h('input', { type: 'file', accept: 'image/*,application/pdf', multiple: '', hidden: '' }), cm = h('small', { class: 'uso-comp' });
+        var cb = h('button', { type: 'button', class: 'link', text: comp ? '✓ composição cadastrada (trocar)' : '📷 Cadastrar composição (foto do rótulo)' });
+        cb.addEventListener('click', function () { fi.click(); });
+        fi.addEventListener('change', function () { var a = Array.prototype.slice.call(fi.files || []); fi.value = ''; if (a.length) { cb.disabled = true; supLeRotulo(it, unid, a, cm).then(function () { cb.disabled = false; }); } });
+        if (comp) cm.textContent = 'Por ' + comp.por + ': ' + Object.keys(comp.nutr).map(function (k) { var r0 = MICRO_REF.concat(MICRO_SO_SUP).filter(function (m) { return m[0] === k; })[0]; return (r0 ? r0[1] : k) + ' ' + fmtN(comp.nutr[k], comp.nutr[k] < 10 ? 1 : 0) + (r0 ? ' ' + r0[2] : ''); }).join(', ');
+        info.appendChild(cb); info.appendChild(fi); info.appendChild(cm);
+      }
       (grupos[it.category] = grupos[it.category] || []).push(h('div', { class: 'uso-l' + (esp && ok < esp ? ' falta' : '') },
-        h('span', {}, h('b', { text: it.name }), h('small', { text: (it.brand ? it.brand + ' · ' : '') + (dose || 'sem horário') + (est ? ' · estoque baixo (' + it.stockQty + ')' : '') })),
-        h('i', { text: esp ? ok + '/' + esp : '—', title: 'Doses tomadas nos últimos 7 dias' })));
+        info, h('i', { text: esp ? ok + '/' + esp : '—', title: 'Doses tomadas nos últimos 7 dias' })));
     });
     var tem = false;
     ['medicamento', 'suplemento', 'vitamina'].concat(Object.keys(grupos)).forEach(function (c, i, arr) {
@@ -8311,7 +8338,7 @@ window.MOVES = (function () {
     [/\bpao\b|macarrao|espaguete|massa|pizza|bolo|biscoito|bolacha|torrada|farinha de trigo/, 0, 0, 90, 0, 25, 0.3], [/cogumelo/, 0.2, 0, 17, 0, 9, 0], [/cerveja|chopp/, 0, 0, 6, 0, 0.6, 0]
   ];
   // Ligados a ganho de massa e recuperação muscular (contração, síntese de proteína, hormônios, inflamação).
-  var MICRO_CAB = ['fe', 'zn', 'vitd', 'b12', 'fol', 'se', 'vita'];
+  var MICRO_CAB = ['fe', 'zn', 'vitd', 'b12', 'fol', 'se', 'vita', 'b7'];
   var MICRO_MUSC = ['vitd', 'mg', 'zn', 'o3', 'ca', 'k', 'fe', 'b12', 'b6', 'se', 'p'];
   function microDbf(nome) {
     var n = String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -8337,6 +8364,22 @@ window.MOVES = (function () {
     var n = Object.keys(dias).length;
     return { n: n, cob: kTot ? kOk / kTot : 0, media: soma.map(function (v) { return n ? v / n : 0; }).concat(dbf.map(function (v) { return n ? v / n : 0; })) };
   }
+  /* Suplementos: composição por unidade (cápsula, dose...) guardada em 'suplementos', por id do item do MedStack.
+     A média soma as doses marcadas como tomadas nos 7 dias e divide por 7. */
+  var MICRO_SO_SUP = [['b7', 'Biotina', 'µg', -1, 30, null], ['b5', 'Ácido pantotênico (B5)', 'mg', -1, 5, null]];
+  function suplSemana(ate) {
+    var m = Store.get('medstack', 'atual'), soma = {}, nomes = {};
+    if (!m) return { soma: soma, nomes: nomes };
+    var ini = addDias(ate, -6), hor = {};
+    (m.horarios || []).forEach(function (x) { hor[x.id] = x; });
+    (m.doses || []).forEach(function (dz) {
+      if (dz.status !== 'taken' || dz.date < ini || dz.date > ate) return;
+      var c = Store.get('suplementos', String(dz.itemId)), x = hor[dz.scheduleId]; if (!c || !c.nutr) return;
+      var q = (x && Number(x.doseQty)) || 1;
+      Object.keys(c.nutr).forEach(function (k) { var v = Number(c.nutr[k]) || 0; if (!v) return; soma[k] = (soma[k] || 0) + v * q / 7; (nomes[k] = nomes[k] || {})[c.nome] = 1; });
+    });
+    return { soma: soma, nomes: nomes };
+  }
   function microBox(d) {
     var det = h('details', { class: 'mais micro' }, h('summary', { text: '🥦 Vitaminas e minerais (média dos últimos 7 dias)' }));
     var corpo = h('div', { class: 'micro-corpo' }, h('p', { class: 'tip', text: 'Calculando…' }));
@@ -8347,18 +8390,19 @@ window.MOVES = (function () {
         det.dataset.ok = '1';
         var r = microSemana(d); corpo.textContent = '';
         if (!r.n) { corpo.appendChild(h('p', { class: 'tip', text: 'Sem refeições nos últimos 7 dias.' })); return; }
-        var tb = h('div', { class: 'micro-tab' }), faltas = [], altos = [];
-        MICRO_REF.forEach(function (m, i) {
-          var v = r.media[i], st, cl;
+        var tb = h('div', { class: 'micro-tab' }), faltas = [], altos = [], sp = suplSemana(d);
+        MICRO_REF.concat(MICRO_SO_SUP.filter(function (m) { return sp.soma[m[0]]; })).forEach(function (m, i) {
+          var vs = sp.soma[m[0]] || 0, v = (i < MICRO_REF.length ? r.media[i] : 0) + vs, st, cl;
           if (m[5] && v > m[5]) { st = 'Acima'; cl = 'alto'; altos.push(m[1]); }
           else if (m[4] && v < m[4] * 0.7) { st = 'Baixo'; cl = 'baixo'; faltas.push(m[1]); }
           else { st = 'Ok'; cl = 'ok'; }
           var ref = m[4] ? (m[0] === 'fibra' ? '≥ ' : '') + fmtN(m[4], m[4] < 10 ? 1 : 0) : '≤ ' + fmtN(m[5], 0);
-          tb.appendChild(h('div', { class: 'micro-l ' + cl }, h('span', { text: (MICRO_MUSC.indexOf(m[0]) >= 0 ? '💪' : '') + (MICRO_CAB.indexOf(m[0]) >= 0 ? '💇' : '') + (MICRO_MUSC.indexOf(m[0]) >= 0 || MICRO_CAB.indexOf(m[0]) >= 0 ? ' ' : '') + m[1] }), h('b', { text: fmtN(v, v < 10 ? 1 : 0) + ' ' + m[2] }), h('small', { text: 'ref. ' + ref }), h('i', { text: st })));
+          tb.appendChild(h('div', { class: 'micro-l ' + cl }, h('span', { text: (MICRO_MUSC.indexOf(m[0]) >= 0 ? '💪' : '') + (MICRO_CAB.indexOf(m[0]) >= 0 ? '💇' : '') + (MICRO_MUSC.indexOf(m[0]) >= 0 || MICRO_CAB.indexOf(m[0]) >= 0 ? ' ' : '') + m[1] }), h('b', { text: fmtN(v, v < 10 ? 1 : 0) + ' ' + m[2] }), h('small', { text: 'ref. ' + ref + (vs ? ' · ' + fmtN(vs, vs < 10 ? 1 : 0) + ' de suplemento' + (i >= MICRO_REF.length ? ' (a comida não é contada)' : '') : '') }), h('i', { text: st })));
         });
+        if (sp.soma.vitd && sp.soma.vitd + r.media[MICRO_REF.findIndex(function (m) { return m[0] === 'vitd'; })] > 100) corpo.appendChild(h('p', { class: 'tip', text: 'Vitamina D acima do limite diário por causa da dose semanal prescrita: é esperado em tratamento. Quem acompanha é o exame de sangue e o seu médico.' }));
         corpo.appendChild(h('p', { class: 'tip', text: (faltas.length ? 'Abaixo da referência: ' + faltas.join(', ') + '. ' : 'Nada abaixo da referência. ') + (altos.length ? 'Acima do limite: ' + altos.join(', ') + '.' : '') }));
         corpo.appendChild(tb);
-        corpo.appendChild(h('p', { class: 'tip', text: r.n + ' dia(s) com registro; ' + Math.round(r.cob * 100) + '% das calorias foram ligadas a alimentos da tabela TACO (o resto, como whey e industrializados, fica de fora e pode puxar os números para baixo). Referências para homem adulto. 💪 = ligados a ganho de massa e recuperação. 💇 = ligados à saúde do cabelo (selênio e vitamina A em excesso também derrubam cabelo). Vitamina D, B12, folato, ômega 3, selênio e vitamina E vêm de uma tabela complementar (USDA); ômega 3 conta só EPA+DHA (peixes, ovos), e suplementos ainda não entram na soma. A vitamina D da comida costuma ficar baixa mesmo, porque a maior parte vem do sol e de suplemento. O sódio não inclui o sal de cozinha adicionado. Use como orientação, não como diagnóstico.' }));
+        corpo.appendChild(h('p', { class: 'tip', text: r.n + ' dia(s) com registro; ' + Math.round(r.cob * 100) + '% das calorias foram ligadas a alimentos da tabela TACO (o resto, como whey e industrializados, fica de fora e pode puxar os números para baixo). Referências para homem adulto. 💪 = ligados a ganho de massa e recuperação. 💇 = ligados à saúde do cabelo (selênio e vitamina A em excesso também derrubam cabelo). Vitamina D, B12, folato, ômega 3, selênio e vitamina E vêm de uma tabela complementar (USDA); ômega 3 conta só EPA+DHA (peixes, ovos). Suplementos do MedStack com composição cadastrada entram pelas doses marcadas como tomadas. A vitamina D da comida costuma ficar baixa mesmo, porque a maior parte vem do sol e de suplemento. O sódio não inclui o sal de cozinha adicionado. Use como orientação, não como diagnóstico.' }));
       }).catch(function () { corpo.textContent = 'Não consegui carregar a tabela agora.'; });
     });
     return det;

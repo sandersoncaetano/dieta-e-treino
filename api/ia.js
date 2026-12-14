@@ -13,6 +13,7 @@ function tipoDe(p) {
   if (p.includes('Feche a semana')) return 'fechamento';
   if (p.includes('estimando uma refeição')) return 'refeicao';
   if (p.includes('lendo um laudo de exame')) return 'exame';
+  if (p.includes('lendo o rótulo de um suplemento')) return 'rotulo';
   if (p.includes('triando uma sugestão de exercício')) return 'triagem';
   if (p.includes('montando uma ficha de academia') || p.includes('montando uma sessão de pilates')) return 'ficha';
   return 'outro';
@@ -32,6 +33,7 @@ const POR_TIPO = {
   treinador: { leve: false, max: 12000 },
   ficha: { leve: false, max: 8000 },
   exame: { leve: false, max: 8000 },
+  rotulo: { leve: false, max: 1500 },
   triagem: { leve: true, max: 600 },
   outro: { leve: false, max: 2000 }
 };
