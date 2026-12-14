@@ -747,7 +747,7 @@ input, textarea { padding: 10px 12px; }
 .dobra-h::after { content: '▾'; font-size: .8em; opacity: .6; transition: transform .15s; }
 .dobra-h[aria-expanded="false"]::after { transform: rotate(-90deg); }
 .dobra-fechado > :not(.dobra-h):not(.dobra-cab), .dobra-fechado .dobra-cab > :not(.dobra-h):not(.dobra-cab), .dobra-oc { display: none !important; }
-.dobra-fechado { padding-bottom: 12px; } .dobra-fechado > .dobra-h { margin-bottom: 0; }
+h3.dobra-h { margin-bottom: 6px; padding: 6px 0; } .dobra-fechado { padding-bottom: 12px; } .dobra-fechado > .dobra-h { margin-bottom: 0; }
 .tab-ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .seg-ana button span { font-size: .8rem; }
 /* Cores de alerta: âmbar para avisos de desempenho e dieta; vermelho só para segurança, em tom discreto */
@@ -5843,7 +5843,7 @@ window.MOVES = (function () {
     box.textContent = '';
     box.appendChild(h('h2', { text: 'Corpo e condicionamento' }));
     var itens = 0, fx = function (v, c) { return (v > 0 ? '+' : v < 0 ? '−' : '') + fmtN0(Math.abs(v), c === undefined ? 1 : c); };
-    function item(tit, filhos) { itens++; var d = h('div', { class: 'a-item' }, h('h3', { text: tit })); filhos.forEach(function (f) { d.appendChild(f); }); box.appendChild(d); }
+    function item(tit, filhos) { itens++; var d = h('div', { class: 'a-item' }, h('h3', { class: 'recolhe', 'data-chave': 'corpo-' + tit.slice(0, 20), text: tit })); filhos.forEach(function (f) { d.appendChild(f); }); box.appendChild(d); }
     var pp = pesoPts().filter(function (p) { return p.d >= addDias(Store.day(), -182); });
     if (pp.length >= 2) {
       var u = pp[pp.length - 1], dif = u.m - pp[0].m;
@@ -6044,7 +6044,7 @@ window.MOVES = (function () {
     });
     // Análise da IA
     var ab = h('div', { class: 'g-sep' });
-    ab.appendChild(h('h3', { text: 'Análise da IA' }));
+    ab.appendChild(h('h3', { class: 'recolhe', 'data-chave': 'ana-ia-ativ', text: 'Análise da IA' }));
     if (f && f.resumo) {
       var NV = { bom: 'Semana no caminho certo', ok: 'Dá para ajustar', atencao: 'Atenção' };
       var v = h('div', { class: 'verdict ' + f.nivel }, h('b', { text: NV[f.nivel] || NV.ok }), h('p', { text: f.resumo }));
@@ -7723,7 +7723,7 @@ window.MOVES = (function () {
     }).then(function () { semBusy = false; renderSaude(); renderAnaSemana(); });
   }
   function blocoSemana(box, dPes, titulo) {
-    var semT = box.appendChild(h('h3', { text: titulo || 'Análise da pesagem' }));
+    var semT = box.appendChild(h('h3', { class: 'recolhe', 'data-chave': 'ana-pesagem', text: titulo || 'Análise da pesagem' }));
     var a = Store.get('semanas', dPes);
     if (a && a.resumo) {
       var NV = { bom: 'No caminho certo', ok: 'Dá para ajustar', atencao: 'Atenção' };
@@ -7888,7 +7888,7 @@ window.MOVES = (function () {
   }
   function medAnalise(d, ks, all) {
     var v = all[d], i = ks.indexOf(d), box = h('div', { class: 'peso-ana', id: 'med-ana' });
-    box.appendChild(h('h3', { text: 'Análise de ' + br(d) }));
+    box.appendChild(h('h3', { class: 'recolhe', 'data-chave': 'ana-medidas', text: 'Análise de ' + br(d) }));
     var ant = null;
     for (var j = i - 1; j >= 0; j--) if (all[ks[j]].cintura) { ant = ks[j]; break; }
     if (v.cintura) {
@@ -8167,10 +8167,10 @@ window.MOVES = (function () {
     if (dsem(pd) !== dsem(d)) c1.appendChild(h('p', { class: 'tip', text: 'As duas pesagens foram em dias da semana diferentes (' + dsem(pd) + ' e ' + dsem(d) + '). Pesar sempre no mesmo dia deixa a comparação mais justa.' }));
     var pri = all[ks[0]].kg;
     if (i > 1) c1.appendChild(h('p', { class: 'tip', text: 'Desde a primeira pesagem (' + br(ks[0]) + '): ' + sinalKg(atual - pri) + '.' }));
-    box.appendChild(h('h3', { text: 'Comparado com a pesagem anterior' }));
+    box.appendChild(h('h3', { class: 'recolhe', 'data-chave': 'peso-ant', text: 'Comparado com a pesagem anterior' }));
     box.appendChild(c1);
     // 2. contra o previsto
-    box.appendChild(h('h3', { text: 'Comparado com o previsto pelas calorias' }));
+    box.appendChild(h('h3', { class: 'recolhe', 'data-chave': 'peso-prev', text: 'Comparado com o previsto pelas calorias' }));
     var b = balDados(), aj = balAjuste(b, balSemanas(b)).kcal, hoje = Store.day();
     var reg = 0, saldo = 0, tot = 0;
     for (var x = pd; x < d; x = addDias(x, 1)) {
@@ -9825,16 +9825,32 @@ window.MOVES = (function () {
       });
     });
   }
+  function dobraH3() {
+    DOBRA_VIEWS.forEach(function (vid) {
+      var v = document.getElementById(vid); if (!v) return;
+      Array.prototype.forEach.call(v.querySelectorAll('h3.recolhe'), function (h3) {
+        var key = vid + '|h3|' + (h3.getAttribute('data-chave') || dobraTit(h3).slice(0, 30));
+        var fechado = key in dobraEst ? dobraEst[key] : true;
+        h3.classList.add('dobra-h'); h3.dataset.dobra = key; h3.setAttribute('role', 'button'); h3.tabIndex = 0;
+        h3.setAttribute('aria-expanded', fechado ? 'false' : 'true');
+        for (var n = h3.nextElementSibling; n; n = n.nextElementSibling) {
+          if (n.tagName === 'H3' || n.tagName === 'H2') break;
+          n.classList.toggle('dobra-oc', fechado);
+        }
+      });
+    });
+  }
   function dobraClique(e) {
     if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
     var h2 = e.target.closest && e.target.closest('.dobra-h'); if (!h2 || e.target.closest('button, a, input, select') && e.target.closest('button, a, input, select') !== h2) return;
     e.preventDefault();
     dobraEst[h2.dataset.dobra] = h2.getAttribute('aria-expanded') === 'true';
     try { localStorage.setItem('peleja-dobra', JSON.stringify(dobraEst)); } catch (er) {}
-    dobraAplica();
+    dobraAplica(); dobraH3();
   }
   document.addEventListener('click', dobraClique); document.addEventListener('keydown', dobraClique);
-  try { new MutationObserver(dobraAplica).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  var dobraTudo = function () { dobraAplica(); dobraH3(); };
+  try { new MutationObserver(dobraTudo).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   function show() {
     var v = (location.hash || '').slice(1);
     if (VIEWS.indexOf(v) < 0) v = 'academia';
