@@ -1,6 +1,6 @@
 // Service worker: guarda a página e os arquivos estáticos para abrir rápido e com sinal fraco.
 // Dados e IA sempre vão para a rede.
-const CACHE = 'peleja-v78';
+const CACHE = 'peleja-v79';
 const BASE = ['/', '/index.html', '/plataforma.js', '/manifest.webmanifest', '/icons/app-192.png', '/icons/app-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -50,6 +50,15 @@ self.addEventListener('push', (e) => {
     })).then(() => fetch('/api/push-enviar?ack=' + d.id + '&r=notificacao').catch(() => {})));
     return;
   }
+  // Lembretes de horário fixo (pressão, pesagem): abrem a tela certa ao tocar.
+  if (d.tipo === 'lembrete') {
+    const tag = 'lemb-' + ((d.dados && d.dados.chave) || 'x');
+    e.waitUntil(self.registration.showNotification(d.titulo || 'Lembrete', {
+      body: d.corpo || '', tag, renotify: true, icon: '/icons/app-192.png', badge: '/icons/app-192.png', timestamp: Date.now(),
+      data: { id: d.id, url: (d.dados && d.dados.url) || '/' }
+    }).then(() => fetch('/api/push-enviar?ack=' + d.id + '&r=notificacao').catch(() => {})));
+    return;
+  }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
     const vis = cs.filter((c) => c.visibilityState === 'visible');
     const ack = (r) => d.id ? fetch('/api/push-enviar?ack=' + d.id + '&r=' + r).catch(() => {}) : null;
@@ -86,6 +95,10 @@ self.addEventListener('notificationclick', (e) => {
       }).catch(() => {}));
       return;
     }
+  }
+  if (nd.url && String(e.notification.tag).indexOf('lemb-') === 0) {
+    e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => { const c = cs[0]; if (c) { c.navigate && c.navigate(nd.url); return c.focus(); } return self.clients.openWindow(nd.url); }));
+    return;
   }
   if (nd.id && !e.action && String(e.notification.tag) === 'agua') {
     e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => { const c = cs[0]; if (c) { c.navigate && c.navigate('/#refeicoes'); return c.focus(); } return self.clients.openWindow('/#refeicoes'); }));

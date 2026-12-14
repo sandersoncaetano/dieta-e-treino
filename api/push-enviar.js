@@ -34,7 +34,7 @@ export default rota(async (req, res) => {
     const msg = JSON.stringify({ id: a.id, titulo: a.titulo, corpo: a.corpo || '', tipo: a.tipo || 'descanso', dados: a.dados || null, tag: a.tipo || 'descanso', quando: a.dispara_em });
     await Promise.all(subs.map(async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, msg, { TTL: a.tipo === 'agua' ? 1800 : 60, urgency: a.tipo === 'agua' ? 'normal' : 'high' });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, msg, { TTL: a.tipo === 'agua' ? 1800 : a.tipo === 'lembrete' ? 3600 : 60, urgency: a.tipo === 'descanso' ? 'high' : 'normal' });
         enviados++;
       } catch (e) {
         if (e.statusCode === 404 || e.statusCode === 410) await banco('push_inscricoes?endpoint=eq.' + encodeURIComponent(s.endpoint), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });

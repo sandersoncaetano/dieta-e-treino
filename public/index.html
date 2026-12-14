@@ -931,6 +931,7 @@ h3.dobra-h { margin-bottom: 6px; padding: 6px 0; } .dobra-fechado { padding-bott
       <div class="field"><label for="peso-kg" id="peso-label">Peso da semana (kg)</label><input type="number" inputmode="decimal" step="any" min="0" id="peso-kg" placeholder="Ex.: 104,8"><span class="tip" id="peso-dia"></span></div>
       <button class="go" type="button" id="peso-save">Salvar peso</button>
       <p class="side-note" id="peso-msg" aria-live="polite"></p>
+      <div id="peso-lemb"></div>
       <div id="peso-info"></div>
     </section>
     <section class="panel" id="hc-box"></section>
@@ -1103,7 +1104,7 @@ h3.dobra-h { margin-bottom: 6px; padding: 6px 0; } .dobra-fechado { padding-bott
 
 <script>
 var Store = (function () {
-  var COLLS = ['treinos', 'cardio', 'lombar', 'cargas', 'imagens', 'refeicoes', 'descansos', 'dias', 'peso', 'strava', 'receitas', 'analises', 'medidas', 'composicao', 'saude_dia', 'semanas', 'fechamentos', 'treinador', 'alimentos', 'agua', 'eventos', 'perfil', 'hc_ignorar', 'exames', 'medstack', 'suplementos', 'saude_ficha', 'pressao'];
+  var COLLS = ['treinos', 'cardio', 'lombar', 'cargas', 'imagens', 'refeicoes', 'descansos', 'dias', 'peso', 'strava', 'receitas', 'analises', 'medidas', 'composicao', 'saude_dia', 'semanas', 'fechamentos', 'treinador', 'alimentos', 'agua', 'eventos', 'perfil', 'hc_ignorar', 'exames', 'medstack', 'suplementos', 'saude_ficha', 'pressao', 'lembretes'];
   var KEY = 'caderno-treino';
   var cache = {}; COLLS.forEach(function (c) { cache[c] = {}; });
   var subs = [], db = null, mode = 'loading';
@@ -8133,6 +8134,32 @@ window.MOVES = (function () {
     var sm = function (k) { return Math.round(m.reduce(function (a, x) { return a + x[k]; }, 0) / m.length); };
     return { n: m.length, sis: sm('sis'), dia: sm('dia'), pulso: m.some(function (x) { return x.pulso; }) ? Math.round(m.filter(function (x) { return x.pulso; }).reduce(function (a, x) { return a + x.pulso; }, 0) / m.filter(function (x) { return x.pulso; }).length) : null };
   }
+  /* Lembretes em horário fixo (pg_cron a cada minuto, push). Não avisa se já foi feito (pressão nos últimos 90 min, peso do dia). */
+  var DIAS_C = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  function lembreteCfg(box, chave, titulo, hrs0, dias0) {
+    var all = Store.get('lembretes', 'config') || {}, c = Object.assign({ ativo: false, horarios: hrs0, dias: dias0 }, all[chave] || {});
+    var at = h('input', { type: 'checkbox' }); at.checked = !!c.ativo;
+    var hrs = h('input', { type: 'text', value: (c.horarios || []).join(', '), placeholder: 'Ex.: 06:50, 21:00', inputmode: 'numeric' });
+    var dias = (c.dias || []).slice(), dw = h('div', { class: 'agua-chips' });
+    DIAS_C.forEach(function (l, i) {
+      var b = h('button', { type: 'button', 'aria-pressed': String(dias.indexOf(i) >= 0), 'aria-label': ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][i], text: l });
+      b.addEventListener('click', function () { var j = dias.indexOf(i); if (j >= 0) dias.splice(j, 1); else dias.push(i); b.setAttribute('aria-pressed', String(j < 0)); });
+      dw.appendChild(b);
+    });
+    var msg = h('p', { class: 'side-note', role: 'status' }), sv = h('button', { type: 'button', class: 'howbtn', text: 'Salvar lembrete' });
+    sv.addEventListener('click', function () {
+      var hs = hrs.value.split(/[,;\s]+/).map(function (x) { var m = x.match(/^(\d{1,2})[:h]?(\d{2})?$/); if (!m) return null; var hh = Number(m[1]), mm = Number(m[2] || 0); return hh < 24 && mm < 60 ? String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') : null; }).filter(Boolean);
+      if (at.checked && (!hs.length || !dias.length)) { msg.textContent = 'Informe pelo menos um horário e um dia.'; return; }
+      var a2 = Store.get('lembretes', 'config') || {}; a2[chave] = { ativo: at.checked, horarios: hs, dias: dias.sort() }; Store.set('lembretes', 'config', a2);
+      hrs.value = hs.join(', ');
+      if (at.checked && window.AlertaPush && window.AlertaPush.disponivel() && window.AlertaPush.permissao() !== 'granted') window.AlertaPush.ativar().then(function (r) { msg.textContent = r === 'ok' ? '✓ Lembrete ligado.' : 'Permita as notificações do Peleja para receber o lembrete.'; });
+      else msg.textContent = at.checked ? '✓ Lembrete ligado: ' + hs.join(' e ') + '.' : 'Lembrete desligado.';
+    });
+    box.appendChild(h('details', { class: 'mais' }, h('summary', { text: '🔔 ' + titulo + (c.ativo ? ' (' + (c.horarios || []).join(', ') + ')' : ' (desligado)') }),
+      h('label', { class: 'cfg-chk' }, at, h('span', { text: 'Ligado' })),
+      h('label', { class: 'field' }, h('span', { text: 'Horários' }), hrs), dw, sv, msg,
+      h('p', { class: 'tip', text: 'O aviso não vem se você já tiver registrado ' + (chave === 'pressao' ? 'uma medida nos 90 minutos anteriores.' : 'o peso no dia.') })));
+  }
   function renderPA() {
     var box = $('pa-box'); if (!box || box.contains(document.activeElement)) return;
     box.textContent = '';
@@ -8179,6 +8206,7 @@ window.MOVES = (function () {
       });
       box.appendChild(ul);
     }
+    lembreteCfg(box, 'pressao', 'Lembrete para medir', ['06:50', '21:00'], [0, 1, 2, 3, 4, 5, 6]);
     box.appendChild(h('details', { class: 'mais' }, h('summary', { text: 'Como medir em casa' }),
       h('p', { class: 'tip', text: 'Sem café, cigarro ou exercício nos 30 minutos antes, bexiga vazia. Sente com as costas apoiadas e os pés no chão, descanse 5 minutos, braço apoiado na altura do coração, sem falar. Faça 2 medidas com 1 minuto de intervalo e registre as duas. O ideal antes de uma consulta: 7 dias seguidos, de manhã (antes do remédio) e à noite.' }),
       h('p', { class: 'tip', text: 'Classificação da Diretriz Brasileira de Hipertensão: ótima abaixo de 120/80; normal até 129/84; pré-hipertensão até 139/89; acima disso, hipertensão (estágios 1 a 3). Em casa, médias a partir de 130/80 já contam como elevadas. A meta do seu tratamento é a que o seu médico definir.' })));
@@ -8355,6 +8383,7 @@ window.MOVES = (function () {
     box.appendChild(ger);
   }
   function renderPeso() {
+    try { if (!$('peso-lemb').contains(document.activeElement)) { $('peso-lemb').textContent = ''; lembreteCfg($('peso-lemb'), 'pesagem', 'Lembrete da pesagem', ['06:30'], [5]); } } catch (e) {}
     var inp = $('peso-kg');
     var w = pesoWeek(foodDate), box = $('peso-info');
     var feito = w.dias.filter(function (k) { return Store.get('peso', k); });
