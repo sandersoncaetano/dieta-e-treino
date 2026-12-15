@@ -8385,7 +8385,7 @@ window.MOVES = (function () {
     box.appendChild(ger);
   }
   /* Metas do corpo: peso, IMC, % de gordura, massa magra e cintura/altura, com progresso desde o início e previsão. */
-  var METAS0 = { peso: null, gordura: 25, magra: 68, cintura: 98, cintura2: 89 };
+  var METAS0 = { peso: null, gordura: 25, musculo: 64.5, cintura: 98, cintura2: 89 };
   function metasGet() { var m = Object.assign({}, METAS0, Store.get('perfil', 'metas') || {}); if (!m.peso) m.peso = PERFIL.pesoMeta || 95; return m; }
   function serie(coll, campo) {
     return sorted(coll).map(function (r) { return { d: r.v.data || r.id.slice(0, 10), v: Number(r.v[campo]) }; }).filter(function (x) { return x.v > 0 && /^\d{4}-\d{2}-\d{2}$/.test(x.d); }).sort(function (a, b) { return a.d < b.d ? -1 : 1; });
@@ -8400,12 +8400,17 @@ window.MOVES = (function () {
     if (media && sem >= 1.5) { var refs = sr.filter(function (x) { return x.d <= addDias(ref.d, 7) && x.d >= ref.d; }); var rv = refs.reduce(function (a, x) { return a + x.v; }, 0) / refs.length; ritmo = (atual - rv) / sem; }
     return { ini: sr[0], atual: atual, fim: fim, ritmo: ritmo };
   }
+  // Massa muscular como no app da balança (Zepp): massa magra (sem gordura) menos a massa óssea.
+  function serieMusc() {
+    return sorted('composicao').map(function (r) { var v = r.v; return { d: v.data || r.id.slice(0, 10), v: v.massa_magra_kg && v.massa_ossea_kg ? v.massa_magra_kg - v.massa_ossea_kg : 0 }; })
+      .filter(function (x) { return x.v > 0 && /^\d{4}-\d{2}-\d{2}$/.test(x.d); }).sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+  }
   function renderMetas() {
     var box = $('metas-box'); if (!box) return;
     box.textContent = '';
     box.appendChild(h('h2', { text: '🎯 Metas' }));
     var m = metasGet(), alt = (Number(PERFIL.altura) || 178) / 100, linhas = [];
-    var tp = tendencia(serie('peso', 'kg'), false), tg = tendencia(serie('composicao', 'gordura_pct'), true), tm = tendencia(serie('composicao', 'massa_magra_kg'), true), tc = tendencia(serie('medidas', 'cintura'), false);
+    var tp = tendencia(serie('peso', 'kg'), false), tg = tendencia(serie('composicao', 'gordura_pct'), true), tm = tendencia(serieMusc(), true), tc = tendencia(serie('medidas', 'cintura'), false);
     function prev(t, meta, desce) {
       if (!t || t.ritmo === null) return '';
       var falta = desce ? t.atual - meta : meta - t.atual; if (falta <= 0) return '✓ meta atingida';
@@ -8426,13 +8431,13 @@ window.MOVES = (function () {
     linha('Peso', tp, m.peso, ' kg', 1, true);
     if (tp) { var imc = function (kg) { return kg / (alt * alt); }; var ti = { ini: { d: tp.ini.d, v: imc(tp.ini.v) }, atual: imc(tp.atual), fim: tp.fim, ritmo: tp.ritmo !== null ? tp.ritmo / (alt * alt) : null }; linha('IMC', ti, imc(m.peso), '', 1, true, 'referência, não alvo principal'); }
     linha('% de gordura', tg, m.gordura, '%', 1, true, 'média das 3 últimas leituras');
-    var queda = false, smg = serie('composicao', 'massa_magra_kg'); if (smg.length >= 3) { var u = smg.slice(-3); queda = u[2].v < u[1].v && u[1].v < u[0].v; }
-    linha('Massa magra', tm, m.magra, ' kg', 1, false, queda ? '⚠ caiu nas 2 últimas pesagens: confira proteína e treino de força' : 'sendo preservada', true);
+    var queda = false, smg = serieMusc(); if (smg.length >= 3) { var u = smg.slice(-3); queda = u[2].v < u[1].v && u[1].v < u[0].v; }
+    linha('Massa muscular', tm, m.musculo, ' kg', 1, false, queda ? '⚠ caiu nas 2 últimas pesagens: confira proteína e treino de força' : 'sendo preservada', true);
     if (tc) { var c2 = tc.atual > m.cintura ? m.cintura : m.cintura2; linha('Cintura', tc, c2, ' cm', 0, true, 'cintura ÷ altura ' + fmtN(tc.atual / (alt * 100), 2) + ' (meta ' + fmtN(c2 / (alt * 100), 2) + ')'); }
     linhas.forEach(function (l) { box.appendChild(l); });
     // Edição
     var ins = {}, fr = h('div', { class: 'ficha-form' });
-    [['peso', 'Peso (kg)'], ['gordura', '% de gordura'], ['magra', 'Massa magra mínima (kg)'], ['cintura', 'Cintura, 1ª meta (cm)'], ['cintura2', 'Cintura, meta final (cm)']].forEach(function (c) {
+    [['peso', 'Peso (kg)'], ['gordura', '% de gordura'], ['musculo', 'Massa muscular mínima (kg)'], ['cintura', 'Cintura, 1ª meta (cm)'], ['cintura2', 'Cintura, meta final (cm)']].forEach(function (c) {
       var i = h('input', { type: 'number', inputmode: 'decimal', step: 'any', value: String(m[c[0]]) }); ins[c[0]] = i; fr.appendChild(h('label', { class: 'field' }, h('span', { text: c[1] }), i));
     });
     var msg = h('p', { class: 'side-note', role: 'status' }), sv = h('button', { type: 'button', class: 'go', text: 'Salvar metas' });
@@ -8444,7 +8449,7 @@ window.MOVES = (function () {
     });
     fr.appendChild(sv); fr.appendChild(msg);
     box.appendChild(h('details', { class: 'mais' }, h('summary', { text: 'Alterar metas' }), fr,
-      h('p', { class: 'tip', text: 'A % de gordura e a massa magra vêm da balança de bioimpedância, que varia com a água do corpo: olhe a tendência, não uma pesagem. Cintura ÷ altura abaixo de 0,5 é o alvo de saúde do coração.' })));
+      h('p', { class: 'tip', text: 'Massa muscular = massa magra menos ossos, igual ao app da balança. A % de gordura e a massa muscular vêm da bioimpedância, que varia com a água do corpo: olhe a tendência, não uma pesagem. Cintura ÷ altura abaixo de 0,5 é o alvo de saúde do coração.' })));
   }
   function renderPeso() {
     try { if (!$('metas-box').contains(document.activeElement)) renderMetas(); } catch (e) { console.error(e); }
