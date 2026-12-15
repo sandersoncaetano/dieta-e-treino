@@ -356,6 +356,7 @@ input[type="date"] { height: 46px; }
 .micro-tab { display: grid; gap: 4px; } .micro-l { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r s'; gap: 0 8px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .micro-l span { grid-area: n; } .micro-l b { grid-area: v; text-align: right; } .micro-l small { grid-area: r; color: var(--muted); } .micro-l i { grid-area: s; font-style: normal; text-align: right; font-size: .85rem; } .micro-l.baixo i { color: var(--amber, #f2b84b); } .micro-l.alto i { color: var(--stop, #f26b6b); } .micro-l.ok i { color: var(--accent); }
 .ficha-sec { border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); padding: 8px 0; } .ficha-sec summary { cursor: pointer; padding: 6px 0; } .ficha-it { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; } .ficha-it > span:first-child { display: grid; } .ficha-it small { color: var(--muted); } .ficha-ac { display: flex; gap: 10px; white-space: nowrap; } .ficha-form { padding: 8px 0; } .pa-form { display: grid; grid-template-columns: 1fr auto 1fr 1fr; gap: 8px; align-items: end; } .pa-x { padding-bottom: 14px; font-size: 1.4rem; color: var(--muted); } .pa-res { display: grid; gap: 8px; margin: 12px 0; } .pa-lista { list-style: none; padding: 0; margin: 8px 0; } .pa-lista li { display: grid; grid-template-columns: auto auto 1fr auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .pa-lista small { color: var(--muted); } .pa-lista .pa-ruim b, .pa-lista .pa-atencao b { color: var(--amber, #f2b84b); } .linha { list-style: none; padding: 0; margin: 0; } .linha li { display: grid; grid-template-columns: 5.5em 1fr; gap: 10px; padding: 6px 0; border-left: 2px solid var(--line, rgba(127,127,127,.3)); padding-left: 10px; }
 .agua-ritmo.atras { color: var(--amber, #f2b84b); }
+.meta-l { padding: 10px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .meta-top { display: flex; justify-content: space-between; gap: 8px; } .meta-top span { font-weight: 700; } .meta-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 25%, transparent); margin: 6px 0 4px; overflow: hidden; } .meta-bar i { display: block; height: 100%; background: var(--green, #3ddc97); border-radius: 4px; } .meta-l small { color: var(--muted); } .meta-l.ok .meta-top span { color: var(--green, #3ddc97); }
 .uso-cat { margin: 12px 0 2px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); } .uso-l { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .uso-l span { display: grid; } .uso-l small { color: var(--muted); } .uso-l .link { justify-self: start; padding: 2px 0; font-size: .85rem; } .uso-l i { font-style: normal; font-weight: 700; white-space: nowrap; } .uso-l.falta i { color: var(--amber, #f2b84b); }
 .exa-lista { display: grid; gap: 2px; margin-top: 8px; } .exa-m summary { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r r'; gap: 0 8px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); cursor: pointer; list-style: none; } .exa-m summary::-webkit-details-marker { display: none; } .exa-m summary span { grid-area: n; } .exa-m summary b { grid-area: v; text-align: right; } .exa-m summary small { grid-area: r; color: var(--muted); } .exa-m.fora summary b { color: var(--amber, #f2b84b); } .exa-h { margin: 4px 0 8px 16px; color: var(--muted); } .exa-l { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
@@ -925,6 +926,7 @@ h3.dobra-h { margin-bottom: 6px; padding: 6px 0; } .dobra-fechado { padding-bott
   </section>
 
   <section class="view" id="v-peso" hidden>
+    <section class="panel" id="metas-box"></section>
     <section class="panel" id="peso-box">
       <h2>Peso</h2>
       <p class="lede">Uma pesagem por semana basta: na sexta, ao acordar, depois de ir ao banheiro e antes de comer.</p>
@@ -8382,7 +8384,70 @@ window.MOVES = (function () {
     });
     box.appendChild(ger);
   }
+  /* Metas do corpo: peso, IMC, % de gordura, massa magra e cintura/altura, com progresso desde o início e previsão. */
+  var METAS0 = { peso: null, gordura: 25, magra: 68, cintura: 98, cintura2: 89 };
+  function metasGet() { var m = Object.assign({}, METAS0, Store.get('perfil', 'metas') || {}); if (!m.peso) m.peso = PERFIL.pesoMeta || 95; return m; }
+  function serie(coll, campo) {
+    return sorted(coll).map(function (r) { return { d: r.v.data || r.id.slice(0, 10), v: Number(r.v[campo]) }; }).filter(function (x) { return x.v > 0 && /^\d{4}-\d{2}-\d{2}$/.test(x.d); }).sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+  }
+  // Valor "atual" pela média das 3 últimas leituras (bioimpedância oscila); ritmo por semana nas últimas ~4 semanas.
+  function tendencia(sr, media) {
+    if (!sr.length) return null;
+    var ult = sr.slice(-3), atual = media ? ult.reduce(function (a, x) { return a + x.v; }, 0) / ult.length : sr[sr.length - 1].v;
+    var fim = sr[sr.length - 1], lim = addDias(fim.d, -28), ref = sr.filter(function (x) { return x.d >= lim; })[0] || sr[0];
+    var sem = Math.max(0, (new Date(fim.d) - new Date(ref.d)) / 6048e5);
+    var ritmo = sem >= 1.5 ? (fim.v - ref.v) / sem : null;
+    if (media && sem >= 1.5) { var refs = sr.filter(function (x) { return x.d <= addDias(ref.d, 7) && x.d >= ref.d; }); var rv = refs.reduce(function (a, x) { return a + x.v; }, 0) / refs.length; ritmo = (atual - rv) / sem; }
+    return { ini: sr[0], atual: atual, fim: fim, ritmo: ritmo };
+  }
+  function renderMetas() {
+    var box = $('metas-box'); if (!box) return;
+    box.textContent = '';
+    box.appendChild(h('h2', { text: '🎯 Metas' }));
+    var m = metasGet(), alt = (Number(PERFIL.altura) || 178) / 100, linhas = [];
+    var tp = tendencia(serie('peso', 'kg'), false), tg = tendencia(serie('composicao', 'gordura_pct'), true), tm = tendencia(serie('composicao', 'massa_magra_kg'), true), tc = tendencia(serie('medidas', 'cintura'), false);
+    function prev(t, meta, desce) {
+      if (!t || t.ritmo === null) return '';
+      var falta = desce ? t.atual - meta : meta - t.atual; if (falta <= 0) return '✓ meta atingida';
+      var r = desce ? -t.ritmo : t.ritmo; if (r <= 0.01) return 'ritmo parado nas últimas semanas';
+      var sem = falta / r; return 'no ritmo atual, ' + (sem < 1.5 ? 'em 1 semana' : sem > 104 ? 'mais de 2 anos' : 'em ~' + Math.round(sem) + ' semanas (' + new Date(Date.now() + sem * 6048e5).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '') + ')');
+    }
+    function linha(nome, t, meta, un, casas, desce, extra, minimo) {
+      if (!t) { linhas.push(h('div', { class: 'meta-l' }, h('b', { text: nome }), h('small', { text: 'Sem dados ainda.' }))); return; }
+      var ini = t.ini.v, at = t.atual, pct = ini === meta ? 100 : Math.max(0, Math.min(100, (desce ? ini - at : at - ini) / Math.abs(ini - meta) * 100));
+      var f = function (v) { var x = fmtN(v, casas); return /^-0(,0)?$/.test(x) ? '0' : x; };
+      var ok = minimo ? at >= meta - 0.8 : desce ? at <= meta : at >= meta;
+      if (minimo) pct = ok ? 100 : Math.max(0, Math.min(100, at / meta * 100));
+      linhas.push(h('div', { class: 'meta-l' + (ok ? ' ok' : '') },
+        h('div', { class: 'meta-top' }, h('b', { text: nome }), h('span', { text: minimo ? f(at) + un + (ok ? ' ✓' : '') + ' (mínimo ' + f(meta) + un + ')' : f(at) + un + ' → ' + f(meta) + un })),
+        h('div', { class: 'meta-bar', role: 'progressbar', 'aria-valuenow': String(Math.round(pct)), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', { style: 'width:' + pct + '%' })),
+        h('small', { text: 'Início ' + f(ini) + un + ' (' + brA(t.ini.d) + ')' + (t.ritmo !== null ? ' · ' + (t.ritmo > 0 ? '+' : '') + f(t.ritmo) + un + '/semana' : '') + (!minimo && prev(t, meta, desce) ? ' · ' + prev(t, meta, desce) : '') + (extra ? ' · ' + extra : '') })));
+    }
+    linha('Peso', tp, m.peso, ' kg', 1, true);
+    if (tp) { var imc = function (kg) { return kg / (alt * alt); }; var ti = { ini: { d: tp.ini.d, v: imc(tp.ini.v) }, atual: imc(tp.atual), fim: tp.fim, ritmo: tp.ritmo !== null ? tp.ritmo / (alt * alt) : null }; linha('IMC', ti, imc(m.peso), '', 1, true, 'referência, não alvo principal'); }
+    linha('% de gordura', tg, m.gordura, '%', 1, true, 'média das 3 últimas leituras');
+    var queda = false, smg = serie('composicao', 'massa_magra_kg'); if (smg.length >= 3) { var u = smg.slice(-3); queda = u[2].v < u[1].v && u[1].v < u[0].v; }
+    linha('Massa magra', tm, m.magra, ' kg', 1, false, queda ? '⚠ caiu nas 2 últimas pesagens: confira proteína e treino de força' : 'sendo preservada', true);
+    if (tc) { var c2 = tc.atual > m.cintura ? m.cintura : m.cintura2; linha('Cintura', tc, c2, ' cm', 0, true, 'cintura ÷ altura ' + fmtN(tc.atual / (alt * 100), 2) + ' (meta ' + fmtN(c2 / (alt * 100), 2) + ')'); }
+    linhas.forEach(function (l) { box.appendChild(l); });
+    // Edição
+    var ins = {}, fr = h('div', { class: 'ficha-form' });
+    [['peso', 'Peso (kg)'], ['gordura', '% de gordura'], ['magra', 'Massa magra mínima (kg)'], ['cintura', 'Cintura, 1ª meta (cm)'], ['cintura2', 'Cintura, meta final (cm)']].forEach(function (c) {
+      var i = h('input', { type: 'number', inputmode: 'decimal', step: 'any', value: String(m[c[0]]) }); ins[c[0]] = i; fr.appendChild(h('label', { class: 'field' }, h('span', { text: c[1] }), i));
+    });
+    var msg = h('p', { class: 'side-note', role: 'status' }), sv = h('button', { type: 'button', class: 'go', text: 'Salvar metas' });
+    sv.addEventListener('click', function () {
+      var n = {}; Object.keys(ins).forEach(function (k) { var v = num(ins[k].value); if (v > 0) n[k] = v; });
+      Store.set('perfil', 'metas', Object.assign(metasGet(), n));
+      if (n.peso) { var cc = Store.get('perfil', 'config') || {}; cc.pesoMeta = n.peso; Store.set('perfil', 'config', cc); aplicaPerfil(); }
+      document.activeElement && document.activeElement.blur && document.activeElement.blur(); renderMetas();
+    });
+    fr.appendChild(sv); fr.appendChild(msg);
+    box.appendChild(h('details', { class: 'mais' }, h('summary', { text: 'Alterar metas' }), fr,
+      h('p', { class: 'tip', text: 'A % de gordura e a massa magra vêm da balança de bioimpedância, que varia com a água do corpo: olhe a tendência, não uma pesagem. Cintura ÷ altura abaixo de 0,5 é o alvo de saúde do coração.' })));
+  }
   function renderPeso() {
+    try { if (!$('metas-box').contains(document.activeElement)) renderMetas(); } catch (e) { console.error(e); }
     try { if (!$('peso-lemb').contains(document.activeElement)) { $('peso-lemb').textContent = ''; lembreteCfg($('peso-lemb'), 'pesagem', 'Lembrete da pesagem', ['06:30'], [5]); } } catch (e) {}
     var inp = $('peso-kg');
     var w = pesoWeek(foodDate), box = $('peso-info');
