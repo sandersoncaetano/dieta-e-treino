@@ -6983,6 +6983,8 @@ window.MOVES = (function () {
     }
     if (t.n) {
       var u = a.un && a.un[t.un];
+      // "Pão Pullman 2": número sem unidade usa a única medida conhecida do alimento (ex.: fatia).
+      if (!u && t.un === 'un' && a.un && Object.keys(a.un).length === 1) u = a.un[Object.keys(a.un)[0]];
       if (u) return aliMult(u, t.n);
       if (t.un === 'un' && a.pad && !a.g100) return aliMult(a.pad, t.n);
       return null;
