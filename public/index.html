@@ -1866,7 +1866,14 @@ var Store = (function () {
   var ULT = null, MODO = 'completo';
   // Rotinas de casa ("casa", "braco") gravam em outra coleção, para não misturar com o pilates/lombar do dia.
   function chave(d) { return MODO === 'casa' || MODO === 'braco' ? { c: 'casa', id: d + '_' + MODO } : { c: 'lombar', id: d }; }
-  window.PIL = { lib: LIB, padrao: { ex: EX, care: CARE }, rotinas: ROTINAS, chave: chave,
+  var EQ = { c_rolo:'um rolo de espuma (foam roller) cinza', b_rolo:'um rolo de espuma (foam roller) cinza, sob a parte de trás do braço, deitado de lado',
+    c_pullapart:'um elástico longo (superband) preso nas duas mãos', c_rotext:'um elástico curto entre as mãos, cotovelos colados no corpo e dobrados a 90°',
+    c_lateral:'uma mini band (elástico circular) acima dos joelhos', ponte:'uma mini band (elástico circular) acima dos joelhos, deitado de costas no tapete',
+    c_deadbug:'nenhum, deitado de costas no tapete', c_pallof:'um elástico longo preso num ponto fixo ao lado, na altura do peito, segurado com as duas mãos',
+    c_roda:'uma roda abdominal, ajoelhado no tapete', b_iso:'um elástico preso no alto, como um tríceps na polia, segurando o braço parado quase esticado',
+    b_exc:'um elástico preso no alto, como um tríceps na polia', posterior:'um elástico no pé, deitado de costas, levantando a perna esticada' };
+  CASA.concat(BRACO, CASA_CARE).forEach(function (x) { if (EQ[x.id] && !x.eq) x.eq = EQ[x.id]; });
+  window.PIL = { extra: CASA.concat(BRACO, CASA_CARE), lib: LIB, padrao: { ex: EX, care: CARE }, rotinas: ROTINAS, chave: chave,
     monta: function (f) { ULT = f; monta(MODO !== 'completo' ? ROTINAS[MODO].ficha : f); window.renderLombar(); },
     modo: function (m) { MODO = ROTINAS[m] ? m : 'completo'; monta(MODO !== 'completo' ? ROTINAS[MODO].ficha : ULT); window.renderLombar(); },
     modoAtual: function () { return MODO; },
@@ -4370,6 +4377,7 @@ window.MOVES = (function () {
     var m = {}, L = [];
     function poe(id, nome, extra) { var k = normTxt(nome); if (m[k]) return; m[k] = 1; L.push(Object.assign({ id: id, n: nome }, extra)); }
     exDoApp().forEach(function (x) { poe(x.id, x.n, { mv: window.MOVES[x.id], tipo: 'academia' }); });
+    if (window.PIL && window.PIL.extra) window.PIL.extra.forEach(function (x) { poe(x.id, x.name, { mv: x, tipo: 'pilates' }); });
     if (window.PIL) Object.keys(window.PIL.lib).forEach(function (k) { var x = window.PIL.lib[k]; poe(k, x.name, { mv: x, tipo: x.care ? 'alongamento' : 'pilates' }); });
     Object.keys(TREINOS).forEach(function (k) { TREINOS[k].ex.forEach(function (e) { if (e.cat) poe(e.id, e.name, { cat: e.cat, tipo: 'academia' }); }); });
     if (window.PIL) window.PIL.atual().ex.concat(window.PIL.atual().care).forEach(function (e) { if (e.cat) poe(e.id, e.name, { cat: e.cat, tipo: 'pilates' }); });
@@ -4378,6 +4386,7 @@ window.MOVES = (function () {
   function fabPrompt(x, cat) {
     var mv = x.mv || {}, vista = mv.front ? 'de frente, em três quartos' : 'de lado (perfil), levemente em três quartos';
     var como = mv.how || (mv.cues || []).join(' ') || (cat && cat.i && cat.i.join(' ')) || '';
+    if (mv.eq) como = 'Equipamento: ' + mv.eq + ' (troque halteres e aparelhos por isto). ' + como;
     var musc = cat && cat.g && cat.g.length ? cat.g.concat(cat.s || []).join(', ') : 'os principais músculos trabalhados neste exercício';
     var ini = mv.labelA || 'posição inicial do exercício', fim = mv.labelB || 'posição final, no ponto de maior esforço';
     return 'Crie UMA imagem estática (PNG, não GIF) com uma FOLHA DE QUADROS do exercício ' + x.n.toUpperCase() + ', no MESMO estilo da imagem anexada (a folha da elevação lateral).\n\n' +
