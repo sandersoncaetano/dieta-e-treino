@@ -359,7 +359,7 @@ input[type="date"] { height: 46px; }
 .meta-l { padding: 10px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .meta-top { display: flex; justify-content: space-between; gap: 8px; } .meta-top span { font-weight: 700; } .meta-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 25%, transparent); margin: 6px 0 4px; overflow: hidden; } .meta-bar i { display: block; height: 100%; background: var(--green, #3ddc97); border-radius: 4px; } .meta-l small { color: var(--muted); } .meta-l.ok .meta-top span { color: var(--green, #3ddc97); }
 .agua-chips.agua-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; overflow: visible; flex-wrap: wrap; } .agua-chips.agua-grid button { width: 100%; min-width: 0; margin: 0; } @media (min-width: 560px) { .agua-chips.agua-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .agua-tit { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 8px; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; } .agua-tit span { font-size: 1.35rem; font-weight: 800; } .agua-tit small { color: var(--blue, #4aa3ff); font-weight: 700; font-size: 1rem; white-space: nowrap; } .agua-sub { margin: 14px 0 0; font-size: 1rem; } .agua-exp { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--blue, #4aa3ff); font: inherit; font-weight: 600; padding: 10px 0 2px; cursor: pointer; } .agua-regs { list-style: none; padding: 0; margin: 6px 0; } .agua-regs li { display: grid; grid-template-columns: 3.2em 1fr auto auto; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
-.ex-obj { margin: 4px 0 6px; color: var(--muted); } .ex-obj b { color: var(--fg, inherit); } .pi-modo { flex-wrap: wrap; } .pi-modo .dur { flex: 1 1 45%; }
+.ex-obj { margin: 4px 0 6px; color: var(--muted); } .ex-obj b { color: var(--fg, inherit); } .pi-modo { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; } .pi-modo .dur { height: auto !important; min-height: 44px; white-space: normal; line-height: 1.2; padding: 8px 10px; margin: 0; }
 .uso-cat { margin: 12px 0 2px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); } .uso-l { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); } .uso-l span { display: grid; } .uso-l small { color: var(--muted); } .uso-l .link { justify-self: start; padding: 2px 0; font-size: .85rem; } .uso-l i { font-style: normal; font-weight: 700; white-space: nowrap; } .uso-l.falta i { color: var(--amber, #f2b84b); }
 .exa-lista { display: grid; gap: 2px; margin-top: 8px; } .exa-m summary { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n v' 'r r'; gap: 0 8px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); cursor: pointer; list-style: none; } .exa-m summary::-webkit-details-marker { display: none; } .exa-m summary span { grid-area: n; } .exa-m summary b { grid-area: v; text-align: right; } .exa-m summary small { grid-area: r; color: var(--muted); } .exa-m.fora summary b { color: var(--amber, #f2b84b); } .exa-h { margin: 4px 0 8px 16px; color: var(--muted); } .exa-l { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; }
 .tr-troca { margin-top: 4px; display: grid; gap: 6px; } .tr-troca .link { justify-self: start; padding: 6px 0; }
@@ -995,7 +995,7 @@ h3.dobra-h { margin-bottom: 6px; padding: 6px 0; } .dobra-fechado { padding-bott
 
   <section class="view" id="v-lombar" hidden>
     <button type="button" class="howbtn fi-edita" id="pi-editar" onclick="window.abrePilates && window.abrePilates()">✎ Editar meu pilates</button>
-    <div class="durs pi-modo" role="group" aria-label="Rotina"><button type="button" class="dur" id="pi-modo-c" data-m="completo" aria-pressed="true">Pilates completo</button><button type="button" class="dur" id="pi-modo-r" data-m="curta" aria-pressed="false">Lombar · 10 min</button><button type="button" class="dur" id="pi-modo-casa" data-m="casa" aria-pressed="false">Elásticos e rolo · 18 min</button><button type="button" class="dur" id="pi-modo-braco" data-m="braco" aria-pressed="false">Braço esquerdo · 8 min</button></div>
+    <div class="durs pi-modo" role="group" aria-label="Rotina"><button type="button" class="dur" id="pi-modo-c" data-m="completo" aria-pressed="true">Pilates</button><button type="button" class="dur" id="pi-modo-r" data-m="curta" aria-pressed="false">Lombar · 10 min</button><button type="button" class="dur" id="pi-modo-casa" data-m="casa" aria-pressed="false">Elásticos · 18 min</button><button type="button" class="dur" id="pi-modo-braco" data-m="braco" aria-pressed="false">Braço esq. · 8 min</button></div>
     <p class="lede" id="pi-lede">Pilates em casa, duas vezes por semana, em cerca de 20 minutos. Toque nas séries conforme terminar.</p>
     <div class="bar"><div class="col">
       <div class="track" role="progressbar" aria-label="Exercícios concluídos" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" id="track"><i id="fill"></i></div>
@@ -1762,19 +1762,19 @@ var Store = (function () {
   /* Rotinas de casa com elásticos, rolo e roda (cerca de 18 min) e reforço do braço esquerdo (provisório). Fotos da base aberta. */
   var IMG = function (f) { return ['https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/' + f + '/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/' + f + '/1.jpg']; };
   var CASA = [
-    { id: 'c_rolo', name: 'Rolo: pernas e costas altas', img: IMG('Quadriceps-SMR'), sets: 4, min: 3, timer: [45], rest: 10, dose: '4 áreas, 30 a 45 s cada',
+    { id: 'c_rolo', name: 'Rolo: pernas e costas altas', sets: 4, min: 3, timer: [45], rest: 10, dose: '4 áreas, 30 a 45 s cada',
       obj: 'Soltar a musculatura antes do resto; ajuda na recuperação da corrida e da academia.',
       cues: ['Série 1: panturrilha. Série 2: coxa da frente e da lateral. Série 3: glúteo (sente no rolo e cruze a perna).', 'Série 4: costas altas, rolo atravessado na altura das escápulas, abrindo o peito.', 'Pressão desconfortável, mas tolerável; respire devagar.'],
       avoid: 'nunca role direto na lombar.' },
-    { id: 'c_pullapart', name: 'Abrir o elástico na frente do peito', img: IMG('Band_Pull_Apart'), sets: 2, reps: '15', dose: '2 séries de 15', rest: 30,
+    { id: 'c_pullapart', name: 'Abrir o elástico na frente do peito', sets: 2, reps: '15', dose: '2 séries de 15', rest: 30,
       obj: 'Fortalece a parte de trás do ombro e melhora a postura; equilibra o tanto de peito e tríceps da academia.',
       cues: ['Superband preta (a mais leve), braços esticados na altura do peito.', 'Abra até o elástico encostar no peito, aproximando as escápulas.', 'Volte devagar.'],
       avoid: 'sem subir os ombros em direção às orelhas.' },
-    { id: 'c_rotext', name: 'Rotação externa do ombro', img: IMG('External_Rotation_with_Band'), sets: 2, reps: '15', dose: '2 séries de 15', rest: 30,
+    { id: 'c_rotext', name: 'Rotação externa do ombro', sets: 2, reps: '15', dose: '2 séries de 15', rest: 30,
       obj: 'Fortalece os músculos que estabilizam o ombro (manguito rotador).',
       cues: ['Mini band amarela nos punhos (ou superband presa na porta).', 'Cotovelos colados no corpo, dobrados a 90°.', 'Abra os antebraços para fora, devagar, e volte.'],
       avoid: 'movimento curto e sem dor.' },
-    { id: 'c_lateral', name: 'Caminhada lateral com mini band', img: IMG('Monster_Walk'), sets: 2, reps: '12 passos por lado', dose: '2 séries de 12 passos por lado', rest: 30, sideNote: 'Cada série vale os dois lados.',
+    { id: 'c_lateral', name: 'Caminhada lateral com mini band', sets: 2, reps: '12 passos por lado', dose: '2 séries de 12 passos por lado', rest: 30, sideNote: 'Cada série vale os dois lados.',
       obj: 'Glúteo médio: estabiliza joelho e quadril na corrida. Substitui a progressão que a abdutora da academia não dá mais.',
       cues: ['Mini band verde ou azul logo acima dos joelhos.', 'Meio agachado, pés na largura do quadril.', 'Passos curtos para o lado sem deixar os joelhos fecharem.'],
       avoid: 'sem balançar o tronco.' },
@@ -1782,15 +1782,15 @@ var Store = (function () {
       obj: 'Glúteo e posterior com zero carga na coluna.',
       cues: ['Mini band acima dos joelhos.', 'Suba o quadril e, no alto, abra os joelhos contra o elástico por 2 s.', 'Desça devagar.'],
       avoid: 'pare quando ombro, quadril e joelho formarem uma linha, sem arquear a lombar.' },
-    { id: 'c_deadbug', name: 'Dead bug', img: IMG('Dead_Bug'), sets: 2, reps: '8 por lado', dose: '2 séries de 8 por lado', rest: 30, sideNote: 'Cada série vale os dois lados.',
+    { id: 'c_deadbug', name: 'Dead bug', sets: 2, reps: '8 por lado', dose: '2 séries de 8 por lado', rest: 30, sideNote: 'Cada série vale os dois lados.',
       obj: 'Abdômen profundo protegendo a lombar; seguro para a discopatia.',
       cues: ['Deitado de costas, braços para o teto e joelhos a 90°.', 'Desça braço e perna opostos devagar, soltando o ar.', 'Lombar sempre colada no chão.'],
       avoid: 'se a lombar descolar, diminua o quanto a perna desce.' },
-    { id: 'c_pallof', name: 'Pallof press com elástico', img: IMG('Pallof_Press'), sets: 2, reps: '10 por lado', dose: '2 séries de 10 por lado', rest: 30, sideNote: 'Cada série vale os dois lados.',
+    { id: 'c_pallof', name: 'Pallof press com elástico', sets: 2, reps: '10 por lado', dose: '2 séries de 10 por lado', rest: 30, sideNote: 'Cada série vale os dois lados.',
       obj: 'Abdômen que resiste à rotação: protege a coluna e ajuda na corrida.',
       cues: ['Superband roxa presa de lado (maçaneta ou pé de móvel), na altura do peito.', 'Mãos no peito, empurre para a frente e segure 2 s sem deixar o tronco girar.', 'Volte devagar. Troque de lado.'],
       avoid: 'quadril e ombros parados, de frente.' },
-    { id: 'c_roda', name: 'Roda abdominal ajoelhado (curta)', img: IMG('Ab_Roller'), sets: 2, reps: '5 a 6', dose: '2 séries de 5 a 6', rest: 45, min: 1,
+    { id: 'c_roda', name: 'Roda abdominal ajoelhado (curta)', sets: 2, reps: '5 a 6', dose: '2 séries de 5 a 6', rest: 45, min: 1,
       obj: 'Força de abdômen; opcional por causa da lombar.',
       cues: ['Ajoelhado no tapete, braços esticados.', 'Role só até onde consegue manter a lombar neutra (meio caminho no começo).', 'Volte puxando com o abdômen.'],
       avoid: 'se sentir a lombar, pare e faça mais um dead bug no lugar.' }
@@ -1802,25 +1802,63 @@ var Store = (function () {
       avoid: 'pare se sentir formigamento ou choque descendo pela perna.' }
   ];
   var BRACO = [
-    { id: 'b_rolo', name: 'Liberação do tríceps no rolo', img: IMG('Brachialis-SMR'), sets: 1, timer: [45], rest: 10, dose: '45 s',
+    { id: 'b_rolo', name: 'Liberação do tríceps no rolo', sets: 1, timer: [45], rest: 10, dose: '45 s',
       obj: 'Soltar o tríceps antes do reforço.',
       cues: ['De lado, rolo sob a parte de trás do braço esquerdo.', 'Role do cotovelo até perto do ombro com pressão leve.'],
       avoid: 'sem rolar em cima do osso do cotovelo.' },
-    { id: 'b_iso', name: 'Tríceps isométrico com elástico', img: IMG('Triceps_Pushdown_-_Rope_Attachment'), sets: 4, timer: [30, 45], rest: 60, dose: '4 × 30 a 45 s',
+    { id: 'b_iso', name: 'Tríceps isométrico com elástico', sets: 4, timer: [30, 45], rest: 60, dose: '4 × 30 a 45 s',
       obj: 'Contração parada: costuma aliviar a dor no tendão e prepara o tríceps para voltar a ganhar carga.',
       cues: ['Superband preta presa no alto da porta, segure com a mão esquerda.', 'Puxe até o braço quase esticado, cotovelo colado no corpo, e segure.', 'Força média: dor no máximo 3 de 10.'],
       avoid: 'se a dor passar de 3 de 10, use menos tensão ou menos tempo.' },
-    { id: 'b_exc', name: 'Tríceps com descida lenta', img: IMG('Triceps_Pushdown_-_Rope_Attachment'), sets: 3, reps: '12', dose: '3 séries de 12', rest: 45,
+    { id: 'b_exc', name: 'Tríceps com descida lenta', sets: 3, reps: '12', dose: '3 séries de 12', rest: 45,
       obj: 'A volta lenta (excêntrica) fortalece o tendão aos poucos.',
       cues: ['Mesmo elástico. Estique o braço em 1 s e volte em 3 a 4 s.', 'Comece só com o braço esquerdo; o direito é opcional.', 'Quando não doer mais, passe para a superband roxa.'],
       avoid: 'leve; o objetivo não é cansar.' },
-    { id: 'c_rotext', name: 'Rotação externa do ombro', img: IMG('External_Rotation_with_Band'), sets: 2, reps: '15', dose: '2 séries de 15', rest: 30,
+    { id: 'c_rotext', name: 'Rotação externa do ombro', sets: 2, reps: '15', dose: '2 séries de 15', rest: 30,
       obj: 'Ombro estável alivia a carga no cotovelo e no tríceps.',
       cues: ['Mini band amarela nos punhos, cotovelos colados no corpo.', 'Abra os antebraços para fora devagar e volte.'],
       avoid: 'movimento curto e sem dor.' }
   ];
+
+  // Animações (mesmo boneco do pilates) para as rotinas de casa. ST = em pé; padrão = deitado/no chão.
+  var ST2 = '-50 -125 560 280';
+  function mxp(p) { return [460 - p[0], p[1]]; }
+  function jn() { var r = {}, i, k; for (i = 0; i < arguments.length; i++) for (k in arguments[i]) r[k] = arguments[i][k]; return r; }
+  function sh(p, dx, dy) { var r = {}; for (var k in p) r[k] = [p[k][0] + dx, p[k][1] + (dy || 0)]; return r; }
+  var FST = { n:[230,-104], s:[200,-74], s2:[260,-74], h:[214,18], h2:[246,18], k:[208,80], k2:[252,80], a:[206,143], a2:[254,143], t:[206,149], t2:[254,149] };
+  var SID = { n:[206,-102], s:[200,-70], m:[200,-25], h:[200,20], k:[202,82], a:[200,143], t:[220,147] };
+  function bra(e, w) { return { e: e, w: w, e2: mxp(e), w2: mxp(w) }; }
+  var ROLO_A = { n:[300,76], s:[270,90], m:[225,104], h:[180,116], e:[272,141], w:[312,144], k:[124,124], a:[66,127], t:[56,137] };
+  var ANIM = {
+    c_rolo: { props:[['l',120,140,121,140,20]], hi:['th'], labelA:'Rolo perto do joelho', labelB:'Rolo perto do quadril', move:1800, ha:400, hb:400,
+      A: ROLO_A, B: jn(sh(ROLO_A, -50), { h:[130,124], k:[74,128], a:[16,130], t:[6,140] }) },
+    c_pullapart: { vb:ST2, front:true, bar:true, hi:['ua','fa','ua2','fa2'], labelA:'Mãos à frente do peito', labelB:'Abre até o peito', move:1300, ha:500, hb:900,
+      A: jn(FST, bra([196,-62], [216,-70])), B: jn(FST, bra([158,-74], [106,-76])) },
+    c_rotext: { vb:ST2, front:true, bar:true, hi:['fa','fa2'], labelA:'Cotovelos colados', labelB:'Abre os antebraços', move:1300, ha:500, hb:800,
+      A: jn(FST, bra([200,-30], [220,-24])), B: jn(FST, bra([200,-30], [158,-26])) },
+    c_lateral: { vb:ST2, front:true, hi:['th','th2'], labelA:'Meio agachado', labelB:'Passo para o lado', move:900, ha:500, hb:500,
+      A: jn(FST, { n:[230,-88], s:[200,-58], s2:[260,-58], h:[214,32], h2:[246,32], k:[200,88], k2:[260,88] }, bra([180,-14], [206,26])),
+      B: jn(FST, { n:[222,-88], s:[192,-58], s2:[252,-58], h:[204,32], h2:[238,32], k:[176,88], k2:[252,88], a:[170,143], t:[170,149] }, { e:[172,-14], w:[198,26], e2:[272,-14], w2:[246,26] }) },
+    c_deadbug: { hi:['ua','fa','th','sh'], labelA:'Braços e joelhos para cima', labelB:'Desce braço e perna opostos', move:1700, ha:600, hb:1000,
+      A: { n:[50,137], s:[84,136], m:[125,137], h:[165,136], e:[88,104], w:[90,74], e2:[94,102], w2:[96,72], k:[170,98], a:[214,100], t:[224,92], k2:[176,96], a2:[220,98], t2:[230,90] },
+      B: { n:[50,137], s:[84,136], m:[125,137], h:[165,136], e:[58,114], w:[26,122], e2:[94,102], w2:[96,72], k:[212,122], a:[258,128], t:[268,118], k2:[176,96], a2:[220,98], t2:[230,90] } },
+    c_pallof: { vb:ST2, props:[['r',440,-125,10,276]], cable:[[445,-58,'w']], hi:['ua','fa','torso'], labelA:'Mãos no peito', labelB:'Empurra e segura 2 s', move:1200, ha:500, hb:1600,
+      A: jn(SID, { e:[214,-42], w:[230,-58] }), B: jn(SID, { e:[242,-62], w:[284,-64] }) },
+    c_roda: { db:true, hi:['torso'], labelA:'Ajoelhado', labelB:'Rola até onde segura a lombar', move:1800, ha:600, hb:500,
+      A: { n:[200,52], s:[178,66], m:[150,78], h:[126,94], e:[192,100], w:[200,134], k:[118,141], a:[70,143], t:[60,147] },
+      B: { n:[262,92], s:[238,104], m:[190,110], h:[146,116], e:[278,120], w:[300,134], k:[118,141], a:[70,143], t:[60,147] } },
+    b_rolo: { props:[['l',84,141,85,141,20]], hi:['ua'], labelA:'Rolo perto do cotovelo', labelB:'Rolo perto do ombro', move:1800, ha:400, hb:400,
+      A: { n:[150,124], s:[126,128], m:[176,134], h:[222,136], e:[90,126], w:[54,124], k:[276,138], a:[330,141], t:[340,133] },
+      B: { n:[176,124], s:[152,128], m:[202,134], h:[248,136], e:[106,126], w:[72,124], k:[300,138], a:[350,141], t:[358,133] } },
+    b_iso: { vb:ST2, props:[['r',262,-125,10,276]], cable:[[267,-118,'w']], hi:['fa','ua'], labelA:'Segura o braço quase esticado', labelB:'Segura o braço quase esticado', move:1000, ha:1000, hb:1000,
+      A: jn(SID, { e:[206,-32], w:[218,4] }), B: jn(SID, { e:[206,-32], w:[218,4] }) },
+    b_exc: { vb:ST2, props:[['r',262,-125,10,276]], cable:[[267,-118,'w']], hi:['fa'], labelA:'Volta em 3 a 4 s', labelB:'Estica em 1 s', move:1000, ha:2800, hb:400,
+      A: jn(SID, { e:[206,-32], w:[240,-52] }), B: jn(SID, { e:[206,-32], w:[212,8] }) }
+  };
+  Object.keys(ANIM).forEach(function (k) { complete(ANIM[k].A); complete(ANIM[k].B); });
+  [CASA, BRACO].forEach(function (L) { L.forEach(function (x) { var a = ANIM[x.id]; if (a) for (var q in a) if (!(q in x)) x[q] = a[q]; }); });
   var ROTINAS = {
-    completo: { nome: 'Pilates completo', obj: 'Pilates em casa, duas vezes por semana, em cerca de 20 minutos. Toque nas séries conforme terminar.' },
+    completo: { nome: 'Pilates', obj: 'Pilates em casa, duas vezes por semana, em cerca de 20 minutos. Toque nas séries conforme terminar.' },
     curta: { nome: 'Lombar · 10 min', obj: 'Cinco exercícios essenciais para a lombar, cerca de 10 minutos. Dá para fazer quase todo dia; conta como rotina curta, não como pilates incompleto.', ficha: { ex: CURTA } },
     casa: { nome: 'Elásticos e rolo · 18 min', obj: 'Duas vezes por semana, em dias sem treino de perna: rolo para soltar, ombro e postura, glúteo médio e abdômen que protege a lombar. Tudo com elástico e peso do corpo.', ficha: { ex: CASA, care: CASA_CARE } },
     braco: { nome: 'Braço esquerdo · 8 min', obj: 'Provisório, enquanto o tríceps esquerdo incomoda: 3 a 4 vezes por semana. Dor no máximo 3 de 10 durante e sem piorar no dia seguinte. Se não melhorar em 2 a 3 semanas, procure fisioterapeuta ou ortopedista.', ficha: { ex: BRACO } }
