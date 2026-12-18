@@ -4806,6 +4806,8 @@ window.MOVES = (function () {
         if (s.pr_count) doc.prs = s.pr_count;
         if (w.temperature != null) { doc.temp = Math.round(w.temperature); doc.umid = w.humidity != null ? Math.round(w.humidity) : null; }
         var atual = Store.get('strava', String(a.id));
+        // Ajuste manual (relógio esquecido ligado): mantém tempo e calorias corrigidos mesmo quando o Strava atualiza.
+        if (atual && atual.ajuste) { doc.min = atual.ajuste.min; doc.seg = atual.ajuste.seg; doc.kcal = atual.ajuste.kcal; }
         var igual = atual && Object.keys(doc).every(function (k) { return atual[k] === doc[k]; });
         if (!igual) { Store.set('strava', String(a.id), Object.assign({}, atual || {}, doc)); n++; }
       });
