@@ -1872,7 +1872,34 @@ var Store = (function () {
     c_deadbug:'nenhum, deitado de costas no tapete', c_pallof:'um elástico longo preso num ponto fixo ao lado, na altura do peito, segurado com as duas mãos',
     c_roda:'uma roda abdominal, ajoelhado no tapete', b_iso:'um elástico preso no alto, como um tríceps na polia, segurando o braço parado quase esticado',
     b_exc:'um elástico preso no alto, como um tríceps na polia', posterior:'um elástico no pé, deitado de costas, levantando a perna esticada' };
-  CASA.concat(BRACO, CASA_CARE).forEach(function (x) { if (EQ[x.id] && !x.eq) x.eq = EQ[x.id]; });
+  // Cena exata para a Fábrica de GIFs: posição do corpo, câmera e o que muda do quadro 1 ao 8.
+  var CENA = {
+    b_rolo: ['Deitado de LADO no chão, sobre o lado esquerdo, câmera de frente para o peito dele. O braço esquerdo esticado acima da cabeça, apoiado no chão; o rolo de espuma fica ATRAVESSADO debaixo da parte de trás desse braço (tríceps), entre o braço e o chão. A cabeça descansa no braço. O braço direito apoiado no chão à frente do peito. Pernas dobradas, uma sobre a outra. Músculo destacado: só o tríceps esquerdo.',
+      'rolo debaixo do braço, perto do cotovelo', 'o corpo deslizou para a frente e o rolo está debaixo do braço perto da axila. O rolo NUNCA fica no peito, no ombro ou na frente do corpo'],
+    c_rolo: ['Sentado no chão, apoiado nas mãos atrás do corpo, pernas esticadas; o rolo de espuma ATRAVESSADO debaixo das panturrilhas. Câmera de lado. Músculo destacado: panturrilhas.',
+      'rolo debaixo da panturrilha, perto do tornozelo', 'o corpo deslizou para a frente e o rolo está debaixo da panturrilha, perto do joelho'],
+    c_pullapart: ['Em pé, de FRENTE para a câmera, braços esticados à frente do peito na altura dos ombros, segurando um elástico longo com as duas mãos. Músculos destacados: parte de trás dos ombros e meio das costas (romboides).',
+      'braços esticados à frente, mãos na largura dos ombros, elástico frouxo', 'braços abertos para os lados em forma de T, ainda esticados, elástico encostando no peito'],
+    c_rotext: ['Em pé, de FRENTE para a câmera. Cotovelos colados na cintura e dobrados a 90°, antebraços apontando para a frente, segurando um elástico curto entre as mãos. Músculos destacados: parte de trás dos ombros.',
+      'antebraços para a frente, mãos próximas', 'antebraços abertos para os lados girando no cotovelo, cotovelos ainda colados no corpo'],
+    c_lateral: ['Em pé, de FRENTE para a câmera, meio agachado (joelhos levemente dobrados, quadril para trás), mini band elástica circular em volta das duas pernas logo acima dos joelhos. Músculos destacados: glúteo médio (lateral do quadril).',
+      'pés na largura do quadril', 'um passo largo para o lado com a perna direita, ainda meio agachado, elástico esticado'],
+    ponte: ['Deitado de costas no chão, joelhos dobrados, pés apoiados no chão, braços ao lado do corpo, mini band acima dos joelhos. Câmera de lado. Músculos destacados: glúteos.',
+      'quadril apoiado no chão', 'quadril elevado formando uma linha reta dos ombros aos joelhos'],
+    c_deadbug: ['Deitado de costas no chão, câmera de lado. Braços esticados apontando para o teto, quadris e joelhos dobrados a 90° (canelas paralelas ao chão). Músculos destacados: abdômen.',
+      'braços para o teto e joelhos a 90°', 'braço direito estendido para trás da cabeça perto do chão e perna esquerda esticada perto do chão; o outro braço e a outra perna continuam parados'],
+    c_pallof: ['Em pé, câmera de FRENTE para ele, de lado para o ponto onde o elástico está preso (à esquerda da imagem, na altura do peito). Segura o elástico com as duas mãos junto ao peito. Músculos destacados: abdômen e oblíquos.',
+      'mãos juntas encostadas no peito', 'braços esticados à frente do peito, mãos juntas, tronco sem girar'],
+    c_roda: ['Ajoelhado no chão, câmera de lado, segurando uma roda abdominal com as duas mãos. Músculos destacados: abdômen.',
+      'tronco inclinado, roda no chão logo abaixo dos ombros', 'roda rolada para a frente, braços esticados à frente, quadril e tronco numa linha inclinada, sem encostar no chão'],
+    b_iso: ['Em pé, câmera de lado, de frente para um elástico preso no alto. Segura o elástico com a mão esquerda, cotovelo colado ao corpo, braço quase esticado para baixo. Músculo destacado: tríceps esquerdo.',
+      'braço quase esticado, cotovelo colado ao corpo', 'a MESMA posição do quadro 1 (exercício parado, só leve tensão)'],
+    b_exc: ['Em pé, câmera de lado, de frente para um elástico preso no alto. Segura o elástico com a mão esquerda, cotovelo colado ao corpo. Músculo destacado: tríceps esquerdo.',
+      'cotovelo dobrado, mão na altura do peito', 'braço esticado para baixo, cotovelo ainda colado ao corpo'],
+    posterior: ['Deitado de costas no chão, câmera de lado, uma perna esticada no chão. A outra perna esticada levantada, com um elástico passando na sola do pé e as mãos segurando as pontas. Músculos destacados: parte de trás da coxa.',
+      'perna levantada a uns 45°', 'perna levantada perto de 90°, joelho esticado']
+  };
+  CASA.concat(BRACO, CASA_CARE).forEach(function (x) { if (EQ[x.id] && !x.eq) x.eq = EQ[x.id]; if (CENA[x.id]) x.cena = CENA[x.id]; });
   window.PIL = { extra: CASA.concat(BRACO, CASA_CARE), lib: LIB, padrao: { ex: EX, care: CARE }, rotinas: ROTINAS, chave: chave,
     monta: function (f) { ULT = f; monta(MODO !== 'completo' ? ROTINAS[MODO].ficha : f); window.renderLombar(); },
     modo: function (m) { MODO = ROTINAS[m] ? m : 'completo'; monta(MODO !== 'completo' ? ROTINAS[MODO].ficha : ULT); window.renderLombar(); },
@@ -4389,6 +4416,7 @@ window.MOVES = (function () {
     if (mv.eq) como = 'Equipamento: ' + mv.eq + ' (troque halteres e aparelhos por isto). ' + como;
     var musc = cat && cat.g && cat.g.length ? cat.g.concat(cat.s || []).join(', ') : 'os principais músculos trabalhados neste exercício';
     var ini = mv.labelA || 'posição inicial do exercício', fim = mv.labelB || 'posição final, no ponto de maior esforço';
+    if (mv.cena) { como = 'CENA EXATA (siga à risca, não invente outra posição): ' + mv.cena[0] + ' Equipamento: ' + (mv.eq || 'nenhum') + '. Não desenhe halteres, barras nem aparelhos.'; ini = mv.cena[1]; fim = mv.cena[2]; }
     return 'Crie UMA imagem estática (PNG, não GIF) com uma FOLHA DE QUADROS do exercício ' + x.n.toUpperCase() + ', no MESMO estilo da imagem anexada (a folha da elevação lateral).\n\n' +
       'GRADE\n- 4 colunas × 2 linhas = 8 quadros do mesmo tamanho, lado a lado, sem bordas, sem linhas divisórias, sem números e sem textos.\n- Ordem de leitura: da esquerda para a direita, linha de cima e depois linha de baixo.\n- Imagem final em 1536×1024 px (cada quadro com 384×512 px).\n\n' +
       'REGRA MAIS IMPORTANTE\nEm TODOS os 8 quadros: a mesma figura, do mesmo tamanho, na mesma posição dentro do quadro, com a mesma câmera (' + vista + '). Banco, aparelho ou chão (se houver) ficam exatamente no mesmo lugar em todos os quadros. Só se move o que o exercício movimenta.\n\n' +
