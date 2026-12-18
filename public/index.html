@@ -1643,6 +1643,9 @@ var Store = (function () {
     var ul = document.createElement('ul');
     (x.cues || []).forEach(function (c) { var li = document.createElement('li'); li.textContent = c; ul.appendChild(li); });
     if (ul.firstChild) body.appendChild(ul);
+    var yt = document.createElement('a'); yt.className = 'yt'; yt.target = '_blank'; yt.rel = 'noopener'; yt.textContent = '▶ Ver vídeos no YouTube';
+    yt.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(x.yt || (x.name + (x.care ? ' alongamento' : ' pilates') + ' como fazer'));
+    body.appendChild(yt);
     if (!x.avoid) return;
     var a = document.createElement('p'); a.className = 'avoid';
     var b = document.createElement('b'); b.textContent = 'Atenção: ';
@@ -1899,7 +1902,12 @@ var Store = (function () {
     posterior: ['Deitado de costas no chão, câmera de lado, uma perna esticada no chão. A outra perna esticada levantada, com um elástico passando na sola do pé e as mãos segurando as pontas. Músculos destacados: parte de trás da coxa.',
       'perna levantada a uns 45°', 'perna levantada perto de 90°, joelho esticado']
   };
-  CASA.concat(BRACO, CASA_CARE).forEach(function (x) { if (EQ[x.id] && !x.eq) x.eq = EQ[x.id]; if (CENA[x.id]) x.cena = CENA[x.id]; });
+  var YT = { c_rolo: 'liberação miofascial com rolo panturrilha coxa glúteo torácica', c_pullapart: 'band pull apart elástico como fazer',
+    c_rotext: 'rotação externa de ombro com elástico em pé', c_lateral: 'monster walk caminhada lateral mini band', ponte: 'ponte de glúteo com mini band',
+    c_deadbug: 'dead bug exercício como fazer', c_pallof: 'pallof press com elástico em casa', c_roda: 'roda abdominal ajoelhado iniciante',
+    b_rolo: 'liberação miofascial tríceps rolo de espuma', b_iso: 'tríceps isométrico com elástico', b_exc: 'tríceps excêntrico com elástico tendinopatia',
+    posterior: 'alongamento posterior de coxa com elástico deitado' };
+  CASA.concat(BRACO, CASA_CARE).forEach(function (x) { if (EQ[x.id] && !x.eq) x.eq = EQ[x.id]; if (CENA[x.id]) x.cena = CENA[x.id]; if (YT[x.id]) x.yt = YT[x.id]; });
   window.PIL = { extra: CASA.concat(BRACO, CASA_CARE), lib: LIB, padrao: { ex: EX, care: CARE }, rotinas: ROTINAS, chave: chave,
     monta: function (f) { ULT = f; monta(MODO !== 'completo' ? ROTINAS[MODO].ficha : f); window.renderLombar(); },
     modo: function (m) { MODO = ROTINAS[m] ? m : 'completo'; monta(MODO !== 'completo' ? ROTINAS[MODO].ficha : ULT); window.renderLombar(); },
