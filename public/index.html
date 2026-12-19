@@ -4981,7 +4981,7 @@ window.MOVES = (function () {
       }
       var fila = lista.filter(function (a) {
         var d = a.id && Store.get('strava', String(a.id));
-        return d && (d.perfV || 0) < 2 && (d.min || 0) >= 10;
+        return d && ((d.perfV || 0) < 2 || (/run/i.test(d.tipo || '') && (d.perfV || 0) < 3)) && (d.min || 0) >= 10;
       }).slice(0, 20);
       var cadeia = Promise.resolve(), parar = false;
       fila.forEach(function (a) {
@@ -4996,7 +4996,8 @@ window.MOVES = (function () {
             d.fckm = v.has_heartrate && Array.isArray(v.laps) ? v.laps.filter(function (l) { return (l.distance || 0) >= 500 && l.avg_hr; }).map(function (l) { return Math.round(l.avg_hr); }) : [];
             d.pkm = Array.isArray(v.laps) ? v.laps.filter(function (l) { return (l.distance || 0) >= 500 && l.moving_time; }).map(function (l) { return Math.round(l.moving_time / (l.distance / 1000)); }) : [];
             if (v.average_watts) d.watts = Math.round(v.average_watts);
-            d.perfV = 2;
+            if (Array.isArray(v.laps)) { var lk = v.laps.filter(function (l) { return (l.distance || 0) >= 500 && l.moving_time; }); d.ekm = lk.map(function (l) { return Math.round((l.elevation_gain || 0) * 10) / 10; }); d.gkm = lk.map(function (l) { return Math.round((l.avg_grade || 0) * 100) / 100; }); }
+            d.perfV = /run/i.test(d.tipo || '') ? 3 : 2;
             Store.set('strava', id, d);
             if (d.fc) nfc++;
           }, function (e) {
@@ -5487,13 +5488,32 @@ window.MOVES = (function () {
     var ks = Object.keys(Store.all('treinos')).filter(function (k) { var t = Store.get('treinos', k); return t.treino === tr.letra && k < tr.key && Object.keys(t.itens || {}).some(function (x) { return t.itens[x].series > 0; }); }).sort();
     return ks.length ? anaTreino(ks[ks.length - 1].slice(0, 10)) : null;
   }
+  /* Pace ajustado ao relevo (equivalente no plano). Subida custa ~0,3% do pace por metro subido no km;
+     descida devolve ~metade disso (até 60 m por km). Com os km do Strava, conta km a km; sem eles, supõe ida e volta. */
+  function relevo(a) {
+    if (!a || !(a.km > 0) || !(a.seg > 0)) return null;
+    var pace = a.seg / a.km, UP = 0.003, DN = 0.0015, sobe = 0, desce = 0, aj = 0, porKm = null;
+    if (a.ekm && a.pkm && a.ekm.length && a.ekm.length === a.pkm.length) {
+      porKm = a.pkm.map(function (p, i) {
+        var g = a.ekm[i] || 0, net = (a.gkm && a.gkm[i] || 0) * 10, l = Math.max(0, g - net); sobe += g; desce += l;
+        var x = p * (UP * g - DN * Math.min(l, 60)); aj += x; return Math.round(p - x);
+      });
+      aj = aj / a.pkm.length;
+    } else if (a.elev) { sobe = desce = a.elev; aj = pace * (UP - DN) * a.elev / a.km; }
+    else return null;
+    return { gap: Math.round(pace - aj), aj: Math.round(aj), sobe: Math.round(sobe), desce: Math.round(desce), mkm: Math.round(sobe / a.km * 10) / 10, porKm: porKm, conta: sobe / a.km >= 5 };
+  }
+  window.relevo = relevo;
   function anaMet(id) {
     var a = Store.get('strava', id); if (!a) return null;
     var g = anaGrupo(a), m = { id: id, data: a.data, nome: a.nome, grupo: g, min: a.min, kcal: a.kcal || null, fc: a.fc || null, fcmax: a.fcmax || null, esf: a.esf || null, temp: a.temp, umid: a.umid, prs: a.prs || 0 };
     m.kcalMin = a.kcal && a.min ? Math.round(a.kcal / a.min * 10) / 10 : null;
     if (a.km > 0) {
       m.km = a.km; m.pace = Math.round(a.seg / a.km);
+      var rv = relevo(a); m.elev = rv ? rv.sobe : (a.elev || 0); m.gap = rv && rv.conta ? rv.gap : m.pace; m.mkm = rv ? rv.mkm : 0; if (rv && rv.porKm && rv.conta) m.gapkm = rv.porKm;
       if (a.fc) m.efic = Math.round(a.km * 1000 / (a.seg / 60 * a.fc) * 100) / 100;
+      // Eficiência no plano equivalente: a subida não conta como piora do condicionamento.
+      if (a.fc) m.eficAj = Math.round(a.seg / m.gap * 1000 / (a.seg / 60 * a.fc) * 100) / 100;
       if (a.fckm && a.fckm.length > 1) m.deriva = a.fckm[a.fckm.length - 1] - a.fckm[0];
       m.fckm = a.fckm || []; m.pkm = a.pkm || [];
       if (a.cad) m.cad = g === 'corrida' || g === 'caminhada' ? Math.round(a.cad * 2) : Math.round(a.cad);
@@ -5529,9 +5549,18 @@ window.MOVES = (function () {
       out.push(o);
     }
     if (m.km) {
-      ind('Ritmo', m.pace, media(ant, 'pace'), function (v) { return clock(v) + '/km'; }, false, .02);
-      ind('FC média', m.fc, media(ant, 'fc'), function (v) { return Math.round(v) + ' bpm'; }, false, .02);
-      ind('Eficiência', m.efic, media(ant, 'efic'), function (v) { return fmtN(v, 2) + ' m/bat.'; }, true, .02);
+      var morro = m.mkm >= 5 || ant.some(function (x) { return x.mkm >= 5; });
+      if (morro) {
+        out.push({ rot: 'Relevo', txt: nInt(m.elev) + ' m de subida (' + fmtN(m.mkm, 0) + ' m/km)', dir: 0, seta: '', base: 'média ' + nInt(media(ant, 'elev') || 0) + ' m' });
+        ind('Ritmo real', m.pace, null, function (v) { return clock(v) + '/km'; });
+        ind('Ritmo no plano', m.gap, media(ant, 'gap'), function (v) { return clock(v) + '/km'; }, false, .02);
+        ind('FC média', m.fc, media(ant, 'fc'), function (v) { return Math.round(v) + ' bpm'; }, false, .02);
+        ind('Eficiência no plano', m.eficAj, media(ant, 'eficAj'), function (v) { return fmtN(v, 2) + ' m/bat.'; }, true, .02);
+      } else {
+        ind('Ritmo', m.pace, media(ant, 'pace'), function (v) { return clock(v) + '/km'; }, false, .02);
+        ind('FC média', m.fc, media(ant, 'fc'), function (v) { return Math.round(v) + ' bpm'; }, false, .02);
+        ind('Eficiência', m.efic, media(ant, 'efic'), function (v) { return fmtN(v, 2) + ' m/bat.'; }, true, .02);
+      }
       ind('Distância', m.km, media(ant, 'km'), function (v) { return fmtN(v, 2) + ' km'; }, true, .05);
       if (m.deriva !== undefined) ind('Subida da FC', m.deriva, null, function (v) { return (v > 0 ? '+' : '') + v + ' bpm'; });
     } else if (m.treino) {
@@ -5556,14 +5585,14 @@ window.MOVES = (function () {
   }
   function anaCompacta(x) {
     var o = { data: x.data, min: x.min, kcal: x.kcal, fc: x.fc, fcmax: x.fcmax, esforco_relativo: x.esf };
-    if (x.km) { o.km = x.km; o.ritmo = clock(x.pace) + '/km'; o.metros_por_batimento = x.efic; o.fc_por_km = x.fckm; o.ritmo_por_km = (x.pkm || []).map(clock); o.cadencia_spm = x.cad; o.subida_fc = x.deriva; o.km_acima_150 = x.acima150; }
+    if (x.km) { o.km = x.km; o.ritmo = clock(x.pace) + '/km'; o.metros_por_batimento = x.efic; o.fc_por_km = x.fckm; o.ritmo_por_km = (x.pkm || []).map(clock); o.cadencia_spm = x.cad; o.subida_fc = x.deriva; o.km_acima_150 = x.acima150; if (x.elev) { o.subida_m = x.elev; o.subida_m_por_km = x.mkm; } if (x.gap && x.gap !== x.pace) { o.ritmo_no_plano = clock(x.gap) + '/km'; o.metros_por_batimento_no_plano = x.eficAj; if (x.gapkm) o.ritmo_no_plano_por_km = x.gapkm.map(clock); } }
     if (x.temp !== undefined && x.temp !== null) { o.temperatura_c = x.temp; o.umidade = x.umid; }
     if (x.treino) o.treino = { letra: x.treino.letra, nome: x.treino.nome, volume_kg: x.treino.vol, series: x.treino.series, planejadas: x.treino.planejadas, exercicios: x.treino.ex.map(function (e) { return e.nome + ' ' + e.rtxt + ' reps com ' + e.kg + ' kg'; }) };
     if (x.rotina) o.rotina_pilates = x.rotina;
     return o;
   }
   function anaChave(m) {
-    return JSON.stringify([ANA_V, m.min, m.kcal, m.fc, m.km || 0, (m.pkm || []).length, m.treino ? m.treino.vol : 0, m.treino ? m.treino.series : 0, m.rotina ? m.rotina.series : 0].concat(m.nota && m.nota.texto ? [m.nota.texto.length, m.nota.dor.join(','), m.nota.relogio] : []));
+    return JSON.stringify([ANA_V, m.min, m.kcal, m.fc, m.km || 0, m.gap || 0, (m.pkm || []).length, m.treino ? m.treino.vol : 0, m.treino ? m.treino.series : 0, m.rotina ? m.rotina.series : 0].concat(m.nota && m.nota.texto ? [m.nota.texto.length, m.nota.dor.join(','), m.nota.relogio] : []));
   }
   function anaVizinhas(m) {
     var st = Store.all('strava'), ont = addDias(m.data, -1);
@@ -5578,6 +5607,7 @@ window.MOVES = (function () {
       'Regras: diferenças pequenas (até cerca de 3%) são estabilidade; uma sessão isolada não define tendência, então seja cauteloso com poucos dados; ' +
       'considere calor e umidade, cansaço por outra atividade no mesmo dia ou no dia anterior, e que calorias do relógio são estimativas. ' +
       'Na corrida, a métrica principal é metros por batimento (distância dividida pelos batimentos): subir significa correr mais com o mesmo esforço do coração. ' +
+      'RELEVO: quando houver subida_m (mais de 5 m por km em alguma corrida), compare as corridas pelo ritmo_no_plano e pelos metros_por_batimento_no_plano (equivalente no plano, já descontada a subida), não pelo ritmo bruto. Corrida mais lenta num percurso com mais subida não é queda de desempenho; diga isso com clareza. ' +
       'Observe também a subida da FC ao longo dos km e os km acima de 150 bpm. Na musculação, compare volume, séries e cargas com o último treino da mesma letra. Repetições como 12/10/8 são por série; queda grande da primeira para a última série indica carga no limite ou descanso curto. ' +
       'Não faça diagnóstico médico. Escreva em português do Brasil, frases curtas, sem jargão, sem emojis. ' +
       'Responda somente com um objeto JSON neste formato: {"veredito":"evolucao|estavel|queda|atencao|inicio","titulo":"até 6 palavras","diagnostico":"2 ou 3 frases","destaques":["até 3 frases curtas com números"],"sugestao":"1 frase prática para a próxima sessão"}. ' +
@@ -8657,6 +8687,23 @@ window.MOVES = (function () {
     var ult = ks.length ? all[ks[0]].kg : null;
     if (ult !== null) box.appendChild(h('p', { class: 'tip', text: ult - PESO_META > 0 ? 'Faltam ' + kg1(ult - PESO_META) + ' kg para os ' + PESO_META + ' kg.' : 'Meta de ' + PESO_META + ' kg alcançada.' }));
   }
+  // Regressão linear das pesagens das últimas ~7 semanas até a pesagem i. esp = valor previsto para ela pelas anteriores.
+  function pesoTend(ks, all, i) {
+    var d = ks[i], lim = addDias(d, -49), idx = [];
+    for (var j = 0; j <= i; j++) if (ks[j] >= lim) idx.push(j);
+    if (idx.length < 3) return null;
+    function fit(js) {
+      var xs = js.map(function (j) { return diaNum(ks[j]); }), ys = js.map(function (j) { return all[ks[j]].kg; }), n = xs.length;
+      var mx = xs.reduce(function (a, b) { return a + b; }, 0) / n, my = ys.reduce(function (a, b) { return a + b; }, 0) / n, sxy = 0, sxx = 0;
+      for (var k = 0; k < n; k++) { sxy += (xs[k] - mx) * (ys[k] - my); sxx += (xs[k] - mx) * (xs[k] - mx); }
+      var b = sxx ? sxy / sxx : 0, a = my - b * mx, sd = 0;
+      for (k = 0; k < n; k++) sd += Math.pow(ys[k] - (a + b * xs[k]), 2);
+      return { a: a, b: b, sd: n > 2 ? Math.sqrt(sd / (n - 2)) : 0, f: function (x) { return a + b * x; } };
+    }
+    var todos = fit(idx), antes = idx.length >= 4 ? fit(idx.slice(0, -1)) : null, resAnt = null;
+    if (idx.length >= 4) { var pa = idx[idx.length - 2], semA = fit(idx.filter(function (j) { return j !== pa; })); resAnt = all[ks[pa]].kg - semA.f(diaNum(ks[pa])); }
+    return { n: idx.length, ini: ks[idx[0]], sem: todos.b * 7, esp: antes ? antes.f(diaNum(d)) : null, tol: Math.max(0.8, antes ? 2 * antes.sd : 0.8), resAnt: resAnt };
+  }
   function pesoAnalise(d) {
     var all = Store.all('peso'), ks = Object.keys(all).sort(), i = ks.indexOf(d), atual = all[d].kg;
     var box = h('div', { class: 'peso-ana', id: 'peso-ana' });
@@ -8667,11 +8714,30 @@ window.MOVES = (function () {
     }
     var pd = ks[i - 1], ant = all[pd].kg, dias = Math.round((new Date(d + 'T12:00:00') - new Date(pd + 'T12:00:00')) / 864e5);
     var dif = atual - ant, sem = dif / dias * 7, pct = -sem / ant * 100;
+    // 0. Tendência das últimas semanas (regressão linear), que vale mais que a comparação com uma pesagem só.
+    var tn = pesoTend(ks, all, i);
+    if (tn) {
+      var ct = h('div', { class: 'verdict ' + (tn.sem < -0.1 ? 'bom' : tn.sem > 0.1 ? 'atencao' : '') });
+      var pctT = -tn.sem / atual * 100;
+      ct.appendChild(h('b', { text: tn.sem < -0.1 ? 'Tendência: perdendo ' + kg1(-tn.sem) + ' kg por semana' : tn.sem > 0.1 ? 'Tendência: ganhando ' + kg1(tn.sem) + ' kg por semana' : 'Tendência: peso estável' }));
+      var tt = 'Linha que melhor passa pelas ' + tn.n + ' pesagens desde ' + br(tn.ini) + '.';
+      if (tn.sem < -0.1) tt += ' Isso é ' + fmtN(pctT, 1) + '% do peso por semana: ' + (pctT > 1.2 ? 'rápido; vale cuidar da proteína e do treino de força para não perder músculo.' : pctT >= 0.4 ? 'dentro da faixa recomendada (0,5% a 1%).' : 'devagar, mas no caminho.');
+      ct.appendChild(h('p', { text: tt }));
+      if (tn.esp !== null) {
+        var res = atual - tn.esp, normal = Math.abs(res) <= tn.tol;
+        ct.appendChild(h('p', { text: 'Pela tendência das semanas anteriores, o esperado hoje era ' + kg1(tn.esp) + ' kg. A balança mostrou ' + kg1(atual) + ' kg (' + sinalKg(res) + '): ' + (normal ? 'dentro da oscilação normal de uma semana para outra (até ' + kg1(tn.tol) + ' kg).' : res < 0 ? 'abaixo da oscilação normal; ótimo, mas confirme na próxima pesagem antes de comemorar.' : 'acima da oscilação normal; se a próxima também vier acima, vale rever a semana.') }));
+        if (tn.resAnt !== null && tn.resAnt > 0.4 && dif < 0) ct.appendChild(h('p', { text: 'A pesagem anterior tinha ficado ' + kg1(tn.resAnt) + ' kg acima da linha: era oscilação (água, sal, intestino), não gordura. Esta semana o peso voltou para a tendência.' }));
+        else if (tn.resAnt !== null && tn.resAnt < -0.4 && dif > 0) ct.appendChild(h('p', { text: 'A pesagem anterior tinha ficado ' + kg1(-tn.resAnt) + ' kg abaixo da linha; a alta de agora é em boa parte a volta para a tendência.' }));
+      }
+      box.appendChild(h('h3', { text: 'Tendência das últimas semanas' }));
+      box.appendChild(ct);
+    }
     // 1. contra o peso anterior
     var c1 = h('div', { class: 'verdict ' + (dif < -0.05 ? 'bom' : dif > 0.05 ? 'atencao' : '') });
     c1.appendChild(h('b', { text: dif < -0.05 ? 'Perdeu ' + kg1(-dif) + ' kg' : dif > 0.05 ? 'Ganhou ' + kg1(dif) + ' kg' : 'Peso estável' }));
     var t1 = 'De ' + kg1(ant) + ' kg (' + dsem(pd) + ', ' + br(pd) + ') para ' + kg1(atual) + ' kg, em ' + dias + (dias === 1 ? ' dia' : ' dias') + '.';
-    if (dias >= 4 && dif < -0.05) t1 += ' Ritmo de ' + kg1(-sem) + ' kg por semana (' + fmtN(pct, 1) + '% do peso). ' + (pct > 1.2 ? 'Acima de 1% por semana: ótimo no começo, mas se continuar assim, segure o déficit para proteger a musculatura.' : pct >= 0.4 ? 'Dentro da faixa recomendada, de 0,5% a 1% do peso por semana.' : 'Abaixo de 0,5% por semana: lento, mas ainda no caminho.');
+    if (dias >= 4 && dif < -0.05 && tn && tn.resAnt !== null && tn.resAnt > 0.4) t1 += ' Parte dessa queda é só a volta da oscilação da semana anterior; o ritmo que vale é o da tendência, acima.';
+    else if (dias >= 4 && dif < -0.05) t1 += ' Ritmo de ' + kg1(-sem) + ' kg por semana (' + fmtN(pct, 1) + '% do peso). ' + (pct > 1.2 ? 'Acima de 1% por semana: ótimo no começo, mas se continuar assim, segure o déficit para proteger a musculatura.' : pct >= 0.4 ? 'Dentro da faixa recomendada, de 0,5% a 1% do peso por semana.' : 'Abaixo de 0,5% por semana: lento, mas ainda no caminho.');
     else if (dif > 0.05) t1 += ' Uma alta isolada costuma ser água; vale olhar a próxima pesagem antes de mudar algo.';
     c1.appendChild(h('p', { text: t1 }));
     if (dsem(pd) !== dsem(d)) c1.appendChild(h('p', { class: 'tip', text: 'As duas pesagens foram em dias da semana diferentes (' + dsem(pd) + ' e ' + dsem(d) + '). Pesar sempre no mesmo dia deixa a comparação mais justa.' }));
@@ -9913,7 +9979,8 @@ window.MOVES = (function () {
     return cardioTudo().filter(function (r) { return r.v.tipo === 'corrida' && r.v.distancia_km >= 1 && r.v.segundos > 0 && !(paraIA && r.v.strava && semIAStrava()); })
       .map(function (r) {
         var st = r.v.strava ? Store.get('strava', r.id) : null;
-        return { id: r.id, data: r.v.data, km: r.v.distancia_km, seg: r.v.segundos, pace: Math.round(r.v.segundos / r.v.distancia_km), fc: r.v.fc_media || null, fcmax: r.v.fc_max || null,
+        var rv = st && window.relevo ? window.relevo(st) : null;
+        return { id: r.id, data: r.v.data, km: r.v.distancia_km, seg: r.v.segundos, pace: Math.round(r.v.segundos / r.v.distancia_km), subida_m: rv ? rv.sobe : null, gap: rv && rv.conta ? rv.gap : null, fc: r.v.fc_media || null, fcmax: r.v.fc_max || null,
           fckm: r.v.fc_km || [], pkm: st && st.pkm || [], esforco: r.v.esforco || null, nota: r.v.nota || '' };
       }).sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
   }
@@ -9948,7 +10015,7 @@ window.MOVES = (function () {
       m.liberado
         ? 'O médico liberou treinos intensos (intervalados e ritmo de prova).'
         : 'IMPORTANTE: o médico liberou apenas corridas leves (esforço moderado, cerca de até 150 bpm). Até ele liberar mais, NÃO prescreva intervalados nem tiros acima disso; use corridas leves, progressão de volume, educativos e acelerações curtas e controladas (strides de 15 a 20 s) só se fizer sentido. Diga com clareza, em "alertas", que bater ' + trPaceTxt(m.pace) + ' na prova provavelmente exige esforço acima do liberado e que ele deve confirmar com o médico.',
-      'Corridas dos últimos 60 dias (pace em segundos por km; pkm = pace de cada km; fckm = FC média de cada km): ' + JSON.stringify(rs),
+      'Corridas dos últimos 60 dias (pace em segundos por km; pkm = pace de cada km; fckm = FC média de cada km; subida_m = metros subidos; gap = pace equivalente no plano, já descontado o relevo, presente quando a subida passa de 5 m por km. Avalie a evolução e estime o tempo de prova pelo gap quando ele existir: corrida lenta num percurso com morro não é piora): ' + JSON.stringify(rs),
       'Pedaladas das últimas 4 semanas: ' + JSON.stringify(bikes),
       'Dias com musculação nos últimos 14 dias: ' + JSON.stringify(gym),
       (function () { var sg = segDe(hoje), out = []; [sg, addDias(sg, 7)].forEach(function (w) { var a = Store.get('perfil', 'agenda'); if (!(a && a.semanas && a.semanas[w])) return; var m = agendaSemana(w); out.push('semana de ' + br(w) + ': ' + [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return m[d]; }).map(function (d) { return TR_DIA_NOME[d] + ' ' + TREINOS[m[d]].name; }).join(', ')); }); return out.length ? 'ATENÇÃO, ele reorganizou a musculação (isso vale mais que o dia de perna informado acima): ' + out.join(' | ') + '. Planeje as corridas considerando os dias de perna dessas semanas.' : ''; })(),
@@ -10052,7 +10119,7 @@ window.MOVES = (function () {
   function trRetornoDe(r) {
     var s = trSessaoDe(r.data), it = [], nivel = 'bom';
     if (!s) return { nivel: 'ok', titulo: 'Corrida fora do plano', itens: ['Não havia sessão planejada para ' + dsem(r.data) + '. Tudo bem, só não some intensidade extra na semana.'] };
-    var f = trPaceFaixa(s.pace), sd = Store.get('strava', r.id), tl = sd && tirosLimpos(sd.tiros, r.data), tb = tl && tl.tiros;
+    var f = trPaceFaixa(s.pace), sd = Store.get('strava', r.id), tl = sd && tirosLimpos(sd.tiros, r.data), tb = tl && tl.tiros, rvl = sd && window.relevo ? window.relevo(sd) : null;
     if (tb && tb.length >= 3) {
       // Intervalado: compara o ritmo dos tiros, não a média com as recuperações.
       var med = Math.round(tb.reduce(function (a, x) { return a + x.pace; }, 0) / tb.length), fm = Math.max.apply(null, tb.map(function (x) { return x.fcmax || 0; }));
@@ -10073,7 +10140,13 @@ window.MOVES = (function () {
       return { nivel: nivel, titulo: (s.titulo || s.tipo) + ': ' + ({ bom: 'como planejado', ok: 'com desvios', atencao: 'acima do combinado' })[nivel], itens: it, bloco: bl, sessao: s };
     }
     if (TR_INTENSO[s.tipo] && sd && !sd.tirosLido) return { nivel: 'ok', titulo: (s.titulo || s.tipo) + ': lendo os tiros...', itens: ['Buscando os detalhes no Strava para separar tiros e recuperação.'] };
-    if (f) {
+    if (f && rvl && rvl.conta) {
+      var pg = rvl.gap;
+      it.push('Percurso com ' + rvl.sobe + ' m de subida (' + fmtN(rvl.mkm, 0) + ' m por km): pace real ' + clock(r.pace) + '/km, que no plano equivale a cerca de ' + clock(pg) + '/km.');
+      if (pg < f[0] - 5) { it.push('No plano, ficou mais rápido que o planejado (' + s.pace + ').' + (TR_INTENSO[s.tipo] ? '' : ' Em treino leve, segure mais nas subidas.')); if (!TR_INTENSO[s.tipo]) nivel = 'ok'; }
+      else if (pg > f[1] + 5) { it.push('Mesmo descontando a subida, ficou mais lento que o planejado (' + s.pace + ').'); if (TR_INTENSO[s.tipo]) nivel = 'ok'; }
+      else it.push('Descontando a subida, ficou dentro do planejado (' + s.pace + ').');
+    } else if (f) {
       if (r.pace < f[0] - 5) { it.push('Pace ' + clock(r.pace) + '/km, mais rápido que o planejado (' + s.pace + ').' + (TR_INTENSO[s.tipo] ? '' : ' Em treino leve, correr rápido demais atrapalha a recuperação.')); if (!TR_INTENSO[s.tipo]) nivel = 'ok'; }
       else if (r.pace > f[1] + 5) { it.push('Pace ' + clock(r.pace) + '/km, mais lento que o planejado (' + s.pace + ').'); if (TR_INTENSO[s.tipo]) nivel = 'ok'; }
       else it.push('Pace ' + clock(r.pace) + '/km, dentro do planejado (' + s.pace + ').');
@@ -10147,7 +10220,7 @@ window.MOVES = (function () {
   function trGraf(box, m) {
     var g = h('div', { class: 'gcard' }); box.appendChild(g);
     grafico(g, {
-      id: 'treinador', titulo: 'Pace das corridas', sub: 'Mais baixo é mais rápido; a linha tracejada é a meta',
+      id: 'treinador', titulo: 'Pace das corridas', sub: 'Mais baixo é mais rápido; círculo vazio = pace descontando a subida; tracejado = meta',
       dados: function () {
         var rs = trCorridas().filter(function (r) { return r.data >= addDias(Store.day(), -90); });
         if (!rs.length) return { vazio: 'As corridas aparecem aqui assim que chegarem do Strava ou forem registradas.' };
@@ -10156,10 +10229,11 @@ window.MOVES = (function () {
           type: 'line', xDias: true,
           data: { datasets: [
             { label: 'Pace', data: rs.map(function (r) { return { x: diaNum(r.data), y: r.pace, r: r }; }), borderColor: cor('accent'), backgroundColor: cor('accent'), borderWidth: 3, pointRadius: 4, pointHoverRadius: 6, tension: 0.25 },
+            { label: 'Descontando subida', data: rs.filter(function (r) { return r.gap; }).map(function (r) { return { x: diaNum(r.data), y: r.gap, r: r, g: 1 }; }), borderColor: cor('accent'), backgroundColor: 'transparent', showLine: false, pointStyle: 'circle', borderWidth: 2, pointRadius: 5, pointHoverRadius: 7 },
             { label: 'Meta', data: [{ x: x0, y: m.pace }, { x: x1, y: m.pace }], borderColor: cor('fg'), borderDash: [6, 5], borderWidth: 2, pointRadius: 0, pointHoverRadius: 0 }
           ] },
           options: { scales: { y: { reverse: true, ticks: { callback: function (v) { return clock(v); } } } } },
-          dicas: { label: function (it) { var r = it.raw.r; return r ? [' ' + trPaceTxt(r.pace), ' ' + fmtN(r.km, 1) + ' km' + (r.fc ? ' · FC ' + r.fc : '')] : ' Meta ' + trPaceTxt(m.pace); } }
+          dicas: { label: function (it) { var r = it.raw.r; if (r && it.raw.g) return [' No plano: ' + trPaceTxt(r.gap), ' ' + r.subida_m + ' m de subida']; return r ? [' ' + trPaceTxt(r.pace), ' ' + fmtN(r.km, 1) + ' km' + (r.fc ? ' · FC ' + r.fc : '') + (r.gap ? ' · ' + r.subida_m + ' m de subida' : '')] : ' Meta ' + trPaceTxt(m.pace); } }
         };
       }
     });
