@@ -7563,10 +7563,15 @@ window.MOVES = (function () {
     var save = h('button', { type: 'button', class: 'go', id: 'fe-save', text: 'Salvar' });
     save.addEventListener('click', function () {
       var c = Store.get('refeicoes', id); if (!c) return;
-      var relato = e.relato.trim(), obs = (e.obs || '').trim(), changed = relato !== (c.relato || '') || obs !== (c.obs || '');
+      var relato = e.relato.trim(), obs = (e.obs || '').trim(), changed = relato !== (c.relato || '') || obs !== (c.obs || '') || (e.semReceita && !!c.receita);
       if (!e.tipo) { emsg.textContent = 'Escolha a refeição.'; return; }
       if (e.lendo) { emsg.textContent = 'Aguarde a foto terminar de carregar.'; return; }
-      if (!relato && !c.foto && !e.jpg) { emsg.textContent = 'Escreva o que comeu ou adicione uma foto.'; return; }
+      if (!relato && !c.foto && !e.jpg && (e.semReceita || !c.receita)) { emsg.textContent = e.semReceita ? 'Sem a receita, a refeição ficou vazia. Escreva o que comeu ou use Apagar.' : 'Escreva o que comeu ou adicione uma foto.'; return; }
+      if (e.semReceita && c.receita) {
+        delete c.receita; if (c.origem === 'receita') delete c.origem;
+        c.itens = (c.itens || []).filter(function (x) { return !/^Receita:/.test(x.nome || ''); });
+        delete c.observacao;
+      }
       c.tipo = e.tipo; c.relato = relato; if (obs) c.obs = obs; else delete c.obs;
       if (!e.jpg) {
         Store.set('refeicoes', id, c);
@@ -7618,6 +7623,15 @@ window.MOVES = (function () {
         e.lendo = false; fn.textContent = 'Não consegui ler esta foto (' + photoInfo(f) + '). Escolha outra.';
       });
     });
+    var recBox = null;
+    if (m.receita) {
+      var rq = m.receita, recBt = h('button', { type: 'button', class: 'link', id: 'fe-semrec', text: 'Tirar a receita' });
+      var recTx = h('span', { text: 'Receita: ' + rq.nome + (rq.quantidade ? ' (' + rq.quantidade + ')' : '') + ', ' + nInt(rq.kcal) + ' kcal' });
+      function pintaRec() { recTx.style.textDecoration = e.semReceita ? 'line-through' : ''; recBt.textContent = e.semReceita ? 'Manter a receita' : 'Tirar a receita'; }
+      recBt.addEventListener('click', function () { e.semReceita = !e.semReceita; pintaRec(); emsg.textContent = e.semReceita ? 'A receita sai ao salvar, e o resto é recalculado.' : ''; });
+      pintaRec();
+      recBox = h('div', { class: 'field fe-rec' }, h('label', { text: 'Receita nesta refeição' }), h('p', {}, recTx, document.createTextNode(' '), recBt));
+    }
     var cancel = h('button', { type: 'button', class: 'link', id: 'fe-cancel', text: 'Cancelar' });
     cancel.addEventListener('click', function () { foodEdit = null; renderFood(); });
     return h('article', { class: 'meal' },
@@ -7626,6 +7640,7 @@ window.MOVES = (function () {
         if (!v) { $('fe-t-' + e.tipo).setAttribute('aria-pressed', 'true'); return; }
         e.tipo = v; emsg.textContent = '';
       }),
+      recBox,
       h('div', { class: 'field' }, h('label', { for: 'fe-relato', text: 'O que você comeu' }), ta, ob),
       h('p', { class: 'tip', text: 'Para ditar, toque no campo e use o microfone do teclado.' }),
       h('div', { class: 'photo-row' }, h('div', { class: 'pick-wrap' }, h('button', { type: 'button', class: 'howbtn', tabindex: '-1', text: m.foto ? 'Trocar foto' : 'Adicionar foto' }), fi), fn),
