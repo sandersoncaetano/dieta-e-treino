@@ -13,6 +13,8 @@ window.gifBase = function (id, nome) {
   if (nome) { var k = 'n:' + String(nome).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); if (G[k]) return G[k]; }
   return null;
 };
+// Foto de refeição usa a IA mesmo com a chave "Usar IA" desligada (é o único recurso sem balança), se houver chave de acesso.
+window.iaFoto = function (temFoto) { var c = window.CHAVE_IA; return !!window.IA_LIGADA || !!(temFoto && !(c && !c.tem && !c.usaServidor)); };
 window.semChave = function () { if (!window.IA_LIGADA) return ' A IA está desligada; dá para ligar em Conta > Configurações.'; var c = window.CHAVE_IA; return c && !c.tem && !c.usaServidor ? ' Para usar a IA, cadastre sua chave em Conta > Configurações.' : ''; };
 /* Tema escolhido (claro, escuro ou automático pelo aparelho), aplicado antes de desenhar a página. */
 (function () {
@@ -1243,8 +1245,8 @@ var Store = (function () {
     },
     resetIA: function () { sampleP = null; },
     // IA só com a chave "Usar IA" ligada em Configurações (desligada por padrão). O registro de uso local continua.
-    sample: function (soRegistro) {
-      if (!window.IA_LIGADA && !soRegistro) return Promise.resolve(null);
+    sample: function (libera) {
+      if (!window.IA_LIGADA && !libera) return Promise.resolve(null);
       if (!sampleP) sampleP = window.claude && window.claude.use ? window.claude.use('sample').catch(function () { return null; }) : Promise.resolve(null);
       return sampleP;
     },
@@ -3561,7 +3563,7 @@ window.MOVES = (function () {
     function secIA() {
       return h('div', { class: 'cfg-con' }, h('b', { text: 'Usar IA' }),
         chk('Ligada', c.usar_ia === true, function (on) { c.usar_ia = on; }),
-        h('span', { class: 'tip', text: 'Desligada, o app não faz nenhuma chamada paga: refeições e receitas saem da sua tabela de alimentos e da TACO, e as análises são do próprio app. Ligue só para ler fotos, exames, laudos e rótulos ou criar fichas. A mudança vale depois de salvar.' }));
+        h('span', { class: 'tip', text: 'Desligada, o app não usa a API no dia a dia: refeições e receitas saem da sua tabela de alimentos e da TACO, e as análises são do próprio app. A exceção é a foto do prato, que sempre usa a IA e custa cerca de R$ 0,15. Ligue só para ler exames, laudos e rótulos pelo app ou criar fichas. A mudança vale depois de salvar.' }));
     }
     function secChave() {
       var st = h('span', { class: 'tip', id: 'cf-ia-st', text: 'Conferindo…' }), campo = h('input', { type: 'password', id: 'cf-ia', autocomplete: 'off', placeholder: 'sk-ant-…', 'aria-label': 'Chave de IA' });
@@ -7610,7 +7612,7 @@ window.MOVES = (function () {
     }
     // Relato simples (sem correções nem receita): calcula no app o que já é conhecido e pede à IA só o resto.
     // Com observação ("não comi a gordura"), a IA ajusta os valores: o cálculo local ignoraria isso.
-    var ia = !!window.IA_LIGADA;
+    var ia = window.iaFoto(!!doc.foto);
     var cal = doc.relato && (!ia || (!doc.obs && !(doc.ajustes || []).length)) ? aliCalcula(doc.relato, doc.resolv) : null;
     if (cal && !cal.trechos.length) cal = null;
     if (ia && cal && doc.receita && (forca || doc.foto)) cal = null;
@@ -7630,7 +7632,7 @@ window.MOVES = (function () {
     if (cal && forca) cal = { trechos: cal.trechos, itens: cal.itens.map(function () { return null; }), faltam: cal.trechos.map(function (t, i) { return i; }) };
     foodBusy[id] = true; foodMsg[id] = ''; renderFood();
     if (cal) {
-      Store.sample().then(function (sample) {
+      Store.sample(ia).then(function (sample) {
         if (!sample) throw new Error('indisponivel');
         return foodImage(id, doc).then(function (b) {
           var opts = { modelTier: 'default', cache: false }; if (b) opts.images = [b];
@@ -7666,7 +7668,7 @@ window.MOVES = (function () {
       }).then(function () { delete foodBusy[id]; renderFood(); });
       return;
     }
-    Store.sample().then(function (sample) {
+    Store.sample(ia).then(function (sample) {
       if (!sample) throw new Error('indisponivel');
       var sobra = (doc.ajustes || []).filter(function (a) { return a.foto; }).slice(-1)[0];
       return Promise.all([foodImage(id, doc), sobra ? fetch(sobra.foto).then(function (r) { return r.ok ? r.blob() : null; }).catch(function () { return null; }) : null]).then(function (bs) {
@@ -7941,7 +7943,7 @@ window.MOVES = (function () {
       arec = h('button', { type: 'button', class: 'link', id: 'frec-' + id, text: 'Salvar como receita' });
       arec.addEventListener('click', function () { refeicaoParaReceita(id); });
     }
-    card.appendChild(h('div', { class: 'photo-row' }, edt, window.IA_LIGADA ? ajb : null, again, rep, del, arec));
+    card.appendChild(h('div', { class: 'photo-row' }, edt, window.iaFoto(!!m.foto) ? ajb : null, again, rep, del, arec));
     if (foodAdj[id]) card.appendChild(adjBox(id));
     return card;
   }
@@ -8493,7 +8495,7 @@ window.MOVES = (function () {
         // Lê o laudo (foto ou PDF) com a IA e preenche nome, data e resultado.
         var fi = h('input', { type: 'file', accept: 'image/*,application/pdf', multiple: '', hidden: '' }), lm = h('p', { class: 'side-note', role: 'status' });
         var lb = h('button', { type: 'button', class: 'howbtn', text: '📷 Ler laudo (foto ou PDF)' });
-        lb.addEventListener('click', function () { fi.click(); });
+        lb.addEventListener('click', function () { if (!window.IA_LIGADA) { lm.textContent = ''; lm.appendChild(avisoChat('um laudo')); return; } fi.click(); });
         fi.addEventListener('change', function () {
           var arqs = Array.prototype.slice.call(fi.files || []); fi.value = ''; if (!arqs.length) return;
           if (arqs.some(function (f) { return f.type === 'application/pdf' && f.size > 3e6; })) { lm.textContent = 'O PDF passa de 3 MB. Mande fotos das páginas.'; return; }
@@ -8707,7 +8709,7 @@ window.MOVES = (function () {
         var comp = Store.get('suplementos', String(it.id)), unid = String((hs[0] && hs[0].doseUnit) || 'dose').replace(/s$/, '');
         var fi = h('input', { type: 'file', accept: 'image/*,application/pdf', multiple: '', hidden: '' }), cm = h('small', { class: 'uso-comp' });
         var cb = h('button', { type: 'button', class: 'link', text: comp ? '✓ composição cadastrada (trocar)' : '📷 Cadastrar composição (foto do rótulo)' });
-        cb.addEventListener('click', function () { fi.click(); });
+        cb.addEventListener('click', function () { if (!window.IA_LIGADA) { cm.textContent = ''; cm.appendChild(avisoChat('a composição de ' + it.name)); return; } fi.click(); });
         fi.addEventListener('change', function () { var a = Array.prototype.slice.call(fi.files || []); fi.value = ''; if (a.length) { cb.disabled = true; supLeRotulo(it, unid, a, cm).then(function () { cb.disabled = false; }); } });
         if (comp) cm.textContent = 'Por ' + comp.por + ': ' + Object.keys(comp.nutr).map(function (k) { var r0 = MICRO_REF.concat(MICRO_SO_SUP).filter(function (m) { return m[0] === k; })[0]; return (r0 ? r0[1] : k) + ' ' + fmtN(comp.nutr[k], comp.nutr[k] < 10 ? 1 : 0) + (r0 ? ' ' + r0[2] : ''); }).join(', ');
         info.appendChild(cb); info.appendChild(fi); info.appendChild(cm);
@@ -8726,11 +8728,12 @@ window.MOVES = (function () {
     if (pausados.length) box.appendChild(h('details', { class: 'mais' }, h('summary', { text: 'Pausados ou suspensos (' + pausados.length + ')' }), h('p', { class: 'tip', text: pausados.map(function (x) { return x.name; }).join(', ') })));
     box.appendChild(h('div', { class: 'cfg-acoes' }, bt)); box.appendChild(msg);
   }
+  function avisoChat(oque) { return h('p', { class: 'verdict chat-aviso', text: '💬 Para incluir ' + oque + ', mande a foto ou o PDF no chat do Claude e peça para lançar no Peleja. Se preferir ler por aqui, ligue "Usar IA" em Conta › Configurações.' }); }
   function renderExames() {
     var box = $('exa-box'); if (!box) return;
     box.textContent = '';
     box.appendChild(h('h2', { text: 'Exames de sangue e urina' }));
-    box.appendChild(h('p', { class: 'lede', text: 'Mande a foto ou o PDF do laudo: a IA lê os valores e o app guarda cada resultado por data, para você acompanhar a evolução e levar ao médico.' }));
+    box.appendChild(h('p', { class: 'lede', text: window.IA_LIGADA ? 'Mande a foto ou o PDF do laudo: a IA lê os valores e o app guarda cada resultado por data, para você acompanhar a evolução e levar ao médico.' : 'O app guarda cada resultado por data, para você acompanhar a evolução e levar ao médico.' }));
     var fi = h('input', { type: 'file', id: 'exa-arq', accept: 'image/*,application/pdf', multiple: '', hidden: '' });
     var bt = h('button', { type: 'button', class: 'go', id: 'exa-add', text: '+ Adicionar laudo' }), msg = h('p', { class: 'side-note', role: 'status' });
     bt.addEventListener('click', function () { fi.click(); });
@@ -8753,7 +8756,7 @@ window.MOVES = (function () {
         msg.textContent = e && e.message === 'indisponivel' ? ('A IA não está disponível agora.' + window.semChave()) : e && e.message === 'vazio' ? 'Não encontrei resultados. Tente uma foto mais nítida, página por página.' : 'Não consegui ler agora. Tente de novo.';
       }).then(function () { bt.disabled = false; });
     });
-    box.appendChild(h('div', { class: 'cfg-acoes' }, bt, fi)); box.appendChild(msg);
+    if (window.IA_LIGADA) { box.appendChild(h('div', { class: 'cfg-acoes' }, bt, fi)); box.appendChild(msg); } else box.appendChild(avisoChat('um exame novo'));
     var vistos = {}, ex = sorted('exames').slice().sort(function (a, b) { return a.v.data < b.v.data ? -1 : 1; }).filter(function (e) { var k = e.v.data + '|' + (e.v.itens || []).length; if (vistos[k]) return false; vistos[k] = 1; return true; });
     if (!ex.length) return;
     // Cada marcador: valores por data (mais recente por último).
@@ -10065,6 +10068,7 @@ window.MOVES = (function () {
     function renderPre() {
       var el = $('food-pre'), v = relEl.value.trim();
       el.textContent = '';
+      var iaP = window.iaFoto(!!(foodFile || foodLendo));
       if (!v) { el.hidden = true; return; }
       var idm = mealIdem(v);
       if (idm) {
@@ -10080,10 +10084,10 @@ window.MOVES = (function () {
       el.hidden = false; semQtdOk = false;
       var est = foodFile || foodLendo || aliEstima(v);
       el.appendChild(h('b', { text: 'Antes de calcular' }));
-      if (est) el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: foodFile || foodLendo ? window.IA_LIGADA ? '📷 Sem quantidade, a IA estima pela foto.' : '📷 A foto fica só como registro; o cálculo sai do texto.' : window.IA_LIGADA ? '≈ Sem balança: a IA estima as porções.' : '≈ Sem balança: o app sugere um peso médio e você confirma.' })));
+      if (est) el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: foodFile || foodLendo ? iaP ? '📷 Sem quantidade, a IA estima pela foto.' : '📷 A foto fica só como registro; o cálculo sai do texto.' : iaP ? '≈ Sem balança: a IA estima as porções.' : '≈ Sem balança: o app sugere um peso médio e você confirma.' })));
       cal.trechos.forEach(function (t, i) {
         var k = cal.itens[i], ex = preExclui[t.nome];
-        if (!t.g && !t.n && !t.amb && (!k || ex) && est) { el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: (window.IA_LIGADA ? 'A IA vai estimar: ' : 'Você escolhe ao salvar: ') + t.txt }))); return; }
+        if (!t.g && !t.n && !t.amb && (!k || ex) && est) { el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: (iaP ? 'A IA vai estimar: ' : 'Você escolhe ao salvar: ') + t.txt }))); return; }
         if (!t.g && !t.n && !t.amb && (!k || ex)) { el.appendChild(h('div', { class: 'fp-it falta' }, h('span', { text: '⚠ Falta a quantidade: ' + t.txt }))); return; }
         if (k && !ex) {
           var b = h('button', { type: 'button', class: 'link', text: 'Não é este' });
@@ -10091,7 +10095,7 @@ window.MOVES = (function () {
           el.appendChild(h('div', { class: 'fp-it' }, h('span', { text: '✓ ' + k.nome + ' · ' + k.quantidade + ' · ' + nInt(k.kcal) + ' kcal' }), b));
           return;
         }
-        var row = h('div', { class: 'fp-it ia' }, h('span', { text: (!window.IA_LIGADA ? 'Você escolhe ao salvar: ' : ex ? 'A IA vai recalcular: ' : 'A IA vai calcular: ') + t.txt }));
+        var row = h('div', { class: 'fp-it ia' }, h('span', { text: (!iaP ? 'Você escolhe ao salvar: ' : ex ? 'A IA vai recalcular: ' : 'A IA vai calcular: ') + t.txt }));
         if (ex) { var u = h('button', { type: 'button', class: 'link', text: 'Usar o conhecido' }); u.addEventListener('click', function () { delete preExclui[t.nome]; renderPre(); }); row.appendChild(u); }
         el.appendChild(row);
       });
@@ -10168,7 +10172,7 @@ window.MOVES = (function () {
         var falta = semQtd(aliCalcula(relato));
         if (falta.length) {
           msg.textContent = '';
-          msg.appendChild(document.createTextNode('Falta a quantidade de: ' + falta.map(function (t) { return t.txt.trim(); }).join(', ') + '. Informe em gramas ou unidades (ex.: "frango assado 150g"), ' + (window.IA_LIGADA ? 'tire uma foto do prato ou, sem balança, deixe a IA estimar. ' : 'ou, sem balança, toque em estimar: o app sugere um peso médio. ')));
+          msg.appendChild(document.createTextNode('Falta a quantidade de: ' + falta.map(function (t) { return t.txt.trim(); }).join(', ') + '. Informe em gramas ou unidades (ex.: "frango assado 150g"), tire uma foto do prato ou, sem balança, ' + (window.IA_LIGADA ? 'deixe a IA estimar. ' : 'toque em estimar: o app sugere um peso médio. ')));
           var mesmo = h('button', { type: 'button', class: 'link', id: 'food-mesmo', text: 'Sem balança: estimar' });
           mesmo.addEventListener('click', function () { semQtdOk = true; $('food-form').requestSubmit(); });
           msg.appendChild(mesmo); renderPre();
