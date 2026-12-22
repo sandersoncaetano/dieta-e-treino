@@ -3424,7 +3424,7 @@ window.MOVES = (function () {
     var seg = document.querySelector('.seg-treino'); if (seg) seg.style.gridTemplateColumns = 'repeat(' + Math.max(1, ab.length) + ', 1fr)';
     var tr = $('t-receitas'); if (tr) tr.hidden = !telaVisivel('receitas');
     var ag = $('agua-box'); if (ag) ag.classList.toggle('oculto', !telaVisivel('agua'));
-    var tn = $('treinador'); if (tn) tn.classList.toggle('oculto', !pratica('corrida'));
+    var tn = $('treinador'); if (tn) { var ton = pratica('corrida') && telaVisivel('treinador'); tn.classList.toggle('oculto', !ton); if (ton !== !!tn.firstChild) { try { renderTreinador(); } catch (e) {} } }
     var hj = $('hoje'); if (hj && typeof gymDate !== 'undefined') hj.textContent = diaTxt(Store.day());
     var v = (location.hash || '').slice(1);
     if (['academia', 'cardio', 'lombar'].indexOf(v) >= 0 && ab.indexOf(v) < 0 && ab.length) { location.hash = ab[0]; }
@@ -3516,8 +3516,8 @@ window.MOVES = (function () {
       var g = h('div', { class: 'cfg-chks' });
       MODALIDADES.forEach(function (m) { g.appendChild(chk(m[1], c.modalidades.indexOf(m[0]) >= 0, function (on) { c.modalidades = c.modalidades.filter(function (x) { return x !== m[0]; }); if (on) c.modalidades.push(m[0]); })); });
       var oc = c.ocultar || [], g2 = h('div', { class: 'cfg-chks' });
-      [['receitas', 'Receitas'], ['agua', 'Água']].forEach(function (t) { g2.appendChild(chk(t[1], oc.indexOf(t[0]) < 0, function (on) { c.ocultar = (c.ocultar || []).filter(function (x) { return x !== t[0]; }); if (!on) c.ocultar.push(t[0]); })); });
-      return h('section', { class: 'cfg-sec' }, h('h2', { text: 'O que você pratica' }), h('p', { class: 'tip', text: 'Só o que estiver marcado aparece no app. O treinador de corrida aparece para quem marca Corrida.' }), g,
+      [['receitas', 'Receitas'], ['agua', 'Água'], ['treinador', 'Treinador de corrida (usa IA)']].forEach(function (t) { g2.appendChild(chk(t[1], oc.indexOf(t[0]) < 0, function (on) { c.ocultar = (c.ocultar || []).filter(function (x) { return x !== t[0]; }); if (!on) c.ocultar.push(t[0]); })); });
+      return h('section', { class: 'cfg-sec' }, h('h2', { text: 'O que você pratica' }), h('p', { class: 'tip', text: 'Só o que estiver marcado aparece no app. O treinador de corrida só aparece para quem marca Corrida e pode ser desligado abaixo.' }), g,
         h('h3', { text: 'Também mostrar' }), g2);
     }
     function secMetas() {
@@ -9987,7 +9987,9 @@ window.MOVES = (function () {
   var TR_META0 = { nome: 'Corrida de rua 5 km', prova: '2026-12-13', km: 5, pace: 390, liberado: false, dias: TR_DIAS0, perna: 3, nota_dias: 'Na quarta vai para o trabalho presencial depois da corrida: nada que faça suar muito.' };
   var trBusy = false, trMsg = '', trTentou = {}, trEdita = false;
   function trMeta() { var m = Object.assign({}, TR_META0, Store.get('treinador', 'meta') || {}); m.dias = Object.assign({}, TR_DIAS0, m.dias || {}); return m; }
-  function trPlano() { return Store.get('treinador', 'plano'); }
+  // Desligado em Configurações: nada aparece, nada compara com o plano e nenhuma chamada de IA sai daqui. O plano antigo fica guardado.
+  function trLigado() { return pratica('corrida') && telaVisivel('treinador'); }
+  function trPlano() { return trLigado() ? Store.get('treinador', 'plano') : null; }
   // Regra do Strava: dados vindos de lá não vão para a IA (só o administrador, dono do app no Strava).
   function semIAStrava() { return !!window.PLATAFORMA_PROPRIA && !(window.PERFIL_ACESSO && window.PERFIL_ACESSO.admin); }
   function trCorridas(paraIA) {
@@ -10043,7 +10045,7 @@ window.MOVES = (function () {
     ].join('\n\n');
   }
   function trAtualiza(auto) {
-    if (trBusy) return;
+    if (trBusy || !trLigado()) return;
     var rs = trCorridas(), ult = rs.length ? rs[rs.length - 1].id : '';
     var hj = Store.day();
     if (auto) {
@@ -10256,6 +10258,7 @@ window.MOVES = (function () {
   function renderTreinador() {
     var box = $('treinador'); if (!box) return;
     box.textContent = '';
+    if (!trLigado()) return;
     var m = trMeta(), hoje = Store.day(), falta = trDiasAte(m.prova), rs = trCorridas(), p = trPlano();
     var head = h('div', { class: 'tr-head' },
       h('h2', { text: 'Treinador · ' + m.nome }),
