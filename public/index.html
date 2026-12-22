@@ -13,7 +13,7 @@ window.gifBase = function (id, nome) {
   if (nome) { var k = 'n:' + String(nome).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); if (G[k]) return G[k]; }
   return null;
 };
-window.semChave = function () { var c = window.CHAVE_IA; return c && !c.tem && !c.usaServidor ? ' Para usar a IA, cadastre sua chave em Conta > Configurações.' : ''; };
+window.semChave = function () { if (!window.IA_LIGADA) return ' A IA está desligada; dá para ligar em Conta > Configurações.'; var c = window.CHAVE_IA; return c && !c.tem && !c.usaServidor ? ' Para usar a IA, cadastre sua chave em Conta > Configurações.' : ''; };
 /* Tema escolhido (claro, escuro ou automático pelo aparelho), aplicado antes de desenhar a página. */
 (function () {
   function aplica(t) {
@@ -223,6 +223,11 @@ input[type="date"] { height: 46px; }
 .food-prev[hidden] { display: none; }
 .vol { display: grid; gap: 4px; }
 .vol input { height: 36px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
+.pend-box { display: grid; gap: 14px; border: 1px solid var(--accent); border-radius: 14px; padding: 14px; margin: 12px 0; }
+.pend-it { display: grid; gap: 10px; } .pend-it + .pend-it { border-top: 1px solid var(--line); padding-top: 14px; } .pend-it p { margin: 0; }
+.pend-op { display: grid; gap: 8px; }
+.pend-bt { display: grid; gap: 1px; text-align: left; min-height: 44px; padding: 8px 14px; line-height: 1.3; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; }
+.pend-bt small { opacity: .7; } .pend-it .link { justify-self: start; text-align: left; margin: 0; padding: 6px 0; white-space: nowrap; width: auto; } .pend-it details.mais { margin: 0; padding: 0; border: 0; } .pend-it .side-note:empty { display: none; }
 .adjbox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .meal img.food-prev { width: 110px; height: 110px; object-fit: cover; }
 .ajustes { display: grid; gap: 2px; }
@@ -1030,6 +1035,7 @@ h3.dobra-h { margin-bottom: 6px; padding: 6px 0; } .dobra-fechado { padding-bott
     <div id="d-strava" class="st-bar-host"></div>
     <div id="d-detalhe" hidden></div>
     <section class="panel" id="d-lista"></section>
+    <section class="panel" id="g-pace"></section>
     <section class="panel" id="d-esforco"></section>
     <section class="panel" id="d-cond"></section>
     <section class="panel" id="d-mapa"></section>
@@ -1236,7 +1242,9 @@ var Store = (function () {
       return mcpP;
     },
     resetIA: function () { sampleP = null; },
-    sample: function () {
+    // IA só com a chave "Usar IA" ligada em Configurações (desligada por padrão). O registro de uso local continua.
+    sample: function (soRegistro) {
+      if (!window.IA_LIGADA && !soRegistro) return Promise.resolve(null);
       if (!sampleP) sampleP = window.claude && window.claude.use ? window.claude.use('sample').catch(function () { return null; }) : Promise.resolve(null);
       return sampleP;
     },
@@ -2920,7 +2928,7 @@ window.MOVES = (function () {
       var m = Store.get('refeicoes', id);
       if (!m) { mealAvisoEl.classList.remove('on'); clearInterval(mealAvisoIv); return; }
       var pronto = typeof m.kcal === 'number', erro = !pronto && !foodBusy[id] && !!foodMsg[id] && Date.now() - t0 > 1500;
-      var txt = tipoNome(m.tipo) + ': ' + (pronto ? nInt(m.kcal) + ' kcal · ' + nInt(m.proteina_g) + ' g de proteína' : erro ? 'não consegui calcular. Veja o aviso no cartão.' : 'salva, calculando...');
+      var txt = tipoNome(m.tipo) + ': ' + (pronto && m.origem === 'parcial' ? 'falta escolher ' + (m.pend || []).length + ((m.pend || []).length === 1 ? ' item' : ' itens') : pronto ? nInt(m.kcal) + ' kcal · ' + nInt(m.proteina_g) + ' g de proteína' : erro ? 'não consegui calcular. Veja o aviso no cartão.' : 'salva, calculando...');
       if (txt !== ult) {
         ult = txt; mealAvisoEl.textContent = '';
         mealAvisoEl.appendChild(h('span', { class: 'ma-ic ' + (pronto ? 'ok' : erro ? 'err' : 'load'), 'aria-hidden': 'true' }));
@@ -3380,6 +3388,7 @@ window.MOVES = (function () {
     var base = JSON.parse(JSON.stringify(PERFIL0));
     if (!c.legado) { base.legado = false; base.nome = ''; base.cidade = ''; base.contexto_treino = ''; base.contexto_corrida = ''; base.modalidades = ['academia']; }
     PERFIL = Object.assign(base, c);
+    window.IA_LIGADA = c.usar_ia === true;
     PERFIL.kcal = Object.assign({}, PERFIL0.kcal, c.kcal || {});
     PERFIL.prot = Object.assign({}, PERFIL0.prot, c.prot || {});
     BAL.nasc = PERFIL.nasc; BAL.altura = PERFIL.altura; BAL.atividade = PERFIL.atividade; BAL.pesoBase = PERFIL.pesoBase;
@@ -3547,7 +3556,12 @@ window.MOVES = (function () {
         h('p', { class: 'tip', text: 'Tudo aqui é opcional e pode ser feito depois, pelo menu Conta.' }),
         h('div', { class: 'cfg-con' }, h('b', { text: 'Strava' }), h('span', { class: 'tip', text: 'Traz as atividades que você registra lá: corrida, bike, caminhada, musculação, pilates e outras, com tempo, calorias e frequência cardíaca.' }), st),
         h('div', { class: 'cfg-con' }, h('b', { text: 'Health Connect (Android)' }), h('span', { class: 'tip', text: 'O Health Connect é um app do Google para Android que guarda num só lugar as suas informações de saúde: passos, peso e medidas do corpo, sono, frequência cardíaca e atividades físicas. O Peleja recebe esses dados pelo app Peleja Sync.' }), hc),
-        secChave());
+        secIA(), secChave());
+    }
+    function secIA() {
+      return h('div', { class: 'cfg-con' }, h('b', { text: 'Usar IA' }),
+        chk('Ligada', c.usar_ia === true, function (on) { c.usar_ia = on; }),
+        h('span', { class: 'tip', text: 'Desligada, o app não faz nenhuma chamada paga: refeições e receitas saem da sua tabela de alimentos e da TACO, e as análises são do próprio app. Ligue só para ler fotos, exames, laudos e rótulos ou criar fichas. A mudança vale depois de salvar.' }));
     }
     function secChave() {
       var st = h('span', { class: 'tip', id: 'cf-ia-st', text: 'Conferindo…' }), campo = h('input', { type: 'password', id: 'cf-ia', autocomplete: 'off', placeholder: 'sk-ant-…', 'aria-label': 'Chave de IA' });
@@ -5620,7 +5634,7 @@ window.MOVES = (function () {
   }
   /* Uso local: registra na tela Uso da IA os casos resolvidos sem IA. */
   function usoLocal(tipo) {
-    Store.sample().then(function (s) { if (s && s.local) return s.local(tipo); }).catch(function () {});
+    Store.sample(true).then(function (s) { if (s && s.local) return s.local(tipo); }).catch(function () {});
   }
   function pctTxt(p) { return fmtN(Math.abs(p) * 100, 0) + '%'; }
   // Corrida com tiros: analisa os tiros, não a média da atividade inteira.
@@ -5814,7 +5828,7 @@ window.MOVES = (function () {
     var bi = h('button', { type: 'button', class: 'link', id: 'ana-ia-' + id, text: anaBusy[id] ? 'Pedindo à IA...' : 'Pedir leitura da IA' });
     if (anaBusy[id]) bi.disabled = true;
     bi.addEventListener('click', function () { analisar(id); });
-    depois(anaHead, h('div', { class: 'tr-acoes', style: 'margin:6px 0 10px' }, bt, bi));
+    depois(anaHead, h('div', { class: 'tr-acoes', style: 'margin:6px 0 10px' }, bt, window.IA_LIGADA ? bi : null));
     return card;
   }
   function renderAtiv() {
@@ -6077,6 +6091,24 @@ window.MOVES = (function () {
       }
     });
   }
+  function grafPace() {
+    grafico($('g-pace'), {
+      id: 'pace', titulo: 'Pace das corridas', sub: 'Mais alto no gráfico é mais rápido; círculo vazio = pace descontando a subida', periodos: ['3M', '6M', 'Tudo'], per: '3M',
+      dados: function (per) {
+        var d0 = desde(per), rs = trCorridas().filter(function (r) { return r.data >= d0; });
+        if (rs.length < 2) return { vazio: 'Aparece a partir da segunda corrida no período.' };
+        return {
+          type: 'line', xDias: true,
+          data: { datasets: [
+            { label: 'Pace', data: rs.map(function (r) { return { x: diaNum(r.data), y: r.pace, r: r }; }), borderColor: cor('accent'), backgroundColor: cor('accent'), borderWidth: 3, pointRadius: 4, pointHoverRadius: 6, tension: 0.25 },
+            { label: 'Descontando a subida', data: rs.filter(function (r) { return r.gap; }).map(function (r) { return { x: diaNum(r.data), y: r.gap, r: r, g: 1 }; }), borderColor: cor('fg'), backgroundColor: 'transparent', showLine: false, pointStyle: 'circle', borderWidth: 2, pointRadius: 5, pointHoverRadius: 7 }
+          ] },
+          options: { scales: { y: { reverse: true, ticks: { callback: function (v) { return clock(v); } } } } },
+          dicas: { label: function (it) { var r = it.raw.r; if (it.raw.g) return [' No plano: ' + trPaceTxt(r.gap), ' ' + r.subida_m + ' m de subida']; return [' ' + trPaceTxt(r.pace), ' ' + fmtN(r.km, 1) + ' km' + (r.fc ? ' · FC ' + r.fc : '') + (r.gap ? ' · ' + r.subida_m + ' m de subida' : '')]; } }
+        };
+      }
+    });
+  }
   /* Seção Análises: textos e avaliações, separados dos gráficos */
   function renderAnaSemana() {
     var box = $('a-semana'); if (!box) return;
@@ -6084,7 +6116,7 @@ window.MOVES = (function () {
     box.appendChild(h('h2', { text: 'Análise da pesagem' }));
     var cks = Object.keys(Store.all('composicao') || {}).sort();
     var sem = Store.all('semanas') || {}, ks = Object.keys(sem).filter(function (k) { return sem[k].resumo; }).sort().reverse();
-    if (!cks.length && !ks.length) { box.appendChild(h('p', { class: 'tip', text: 'Quando chegar uma pesagem da balança, a IA analisa a semana e o resultado aparece aqui.' })); return; }
+    if (!cks.length && !ks.length) { box.appendChild(h('p', { class: 'tip', text: 'Quando chegar uma pesagem da balança, o app analisa a semana e o resultado aparece aqui.' })); return; }
     if (cks.length) {
       var dU = cks[cks.length - 1];
       blocoSemana(box, dU, 'Pesagem de ' + dsem(dU) + ', ' + br(dU));
@@ -6189,33 +6221,30 @@ window.MOVES = (function () {
     }
     return { nivel: nivel, pontos: pontos };
   }
-  function fechPrompt(r) {
-    var L = fechLocal(r);
-    return 'Feche a semana de ' + br(r.seg) + ' a ' + br(r.dom) + ' de ' + pessoaTxt() + ' que quer emagrecer preservando músculo (metas: ' + nInt(PERFIL.kcal.util) + ' kcal nos dias úteis, ' + nInt(PERFIL.kcal.fds) + ' no fim de semana, ' + protTxt(r.dom) + ' g de proteína por dia). ' +
-      'Números já calculados pelo app: ' + L.pontos.join(' ') + ' Comeu ' + nInt(r.comeu) + ' de ' + nInt(PERFIL.kcal.util * 5 + PERFIL.kcal.fds * 2) + ' kcal. Avaliação do app: ' + L.nivel + '. ' +
-      'Escreva só: um resumo de até 2 frases curtas que interprete esses números (sem repeti-los todos) e uma ação principal para a próxima semana. ' +
-      'A pesagem é feita ao acordar, antes de comer: nunca explique o resultado da balança com refeições, eventos ou festas do próprio dia da pesagem ou de dias posteriores; só os dias anteriores contam. ' +
-      'Trate exceções sociais do fim de semana, de feriados e de eventos como normais se a semana segue no caminho; não sugira jejum, compensação nem cortes radicais; se faltam registros, diga isso. ' +
-      'Responda com JSON: {"resumo":"texto","ajuste":"texto"}';
+  // Resumo e ajuste da semana por regras (antes era a IA).
+  function faltaProt(g) { return 'Suba a proteína: faltaram uns ' + nInt(g) + ' g por dia' + (g <= 25 ? ', o que cabe em 1 scoop de whey ou 100 g de frango.' : ', por exemplo 1 scoop de whey e mais uma porção de carne magra ou ovos.'); }
+  function fechTexto(r) {
+    var pm = protMeta(r.dom), esp = diasEspeciais(r.seg, r.dom).length > 0, kg = kg1(Math.abs(r.kgGordura)), sd = r.nReg ? r.saldo / r.nReg : 0, txt, aj;
+    if (r.nReg < 4) txt = 'Só ' + r.nReg + (r.nReg === 1 ? ' dia tem' : ' dias têm') + ' refeições registradas: dá uma pista, mas não fecha a conta da semana.';
+    else if (r.saldo >= 0) txt = 'A semana fechou acima do gasto' + (r.saldoFds > 0 && r.saldoUteis < 0 ? ', e a diferença veio do fim de semana: de segunda a sexta houve déficit.' : r.saldoUteis > 0 && r.saldoFds > 0 ? ', tanto nos dias úteis quanto no fim de semana.' : ', puxada pelos dias úteis.') + (esp ? ' Com evento ou feriado na semana, isso é esperado; o que conta é a sequência das próximas.' : '');
+    else txt = 'Semana em déficit, equivalente a cerca de ' + kg + ' kg de gordura.' + (r.devolveu > 60 ? ' O fim de semana devolveu boa parte do que os dias úteis economizaram.' : r.saldoFds > 0 ? ' O fim de semana passou um pouco, mas sem comprometer.' : ' Dias úteis e fim de semana ficaram no plano.') + (esp && r.saldoFds > 0 ? ' Houve evento ou feriado, uma exceção prevista.' : '');
+    if (r.nReg < 4) aj = 'Registre pelo menos 5 dias, incluindo sábado e domingo, mesmo que por alto.';
+    else if (r.prot < pm.min * .9) aj = faltaProt(pm.min - r.prot);
+    else if (r.saldo < 0 && sd < -1000) aj = 'O déficit está alto para manter por muito tempo. Coma mais perto da meta, para proteger músculo e treino.';
+    else if (r.saldoFds > 0 && (r.saldo >= 0 || r.devolveu > 60)) aj = 'Volte ao plano normal na segunda, sem compensar. No próximo fim de semana, escolha uma refeição livre e mantenha as outras como nos dias úteis.';
+    else if (r.saldo >= 0) aj = 'Nos dias úteis, fique na meta de ' + nInt(PERFIL.kcal.util) + ' kcal; bebida, óleo e beliscos costumam ser a diferença.';
+    else if (r.treinos < 3) aj = 'A comida está no lugar. Encaixe pelo menos 3 treinos na semana.';
+    else aj = 'Está funcionando: repita a mesma semana.';
+    return { resumo: txt, ajuste: aj };
   }
   function fechaSemana(seg) {
-    if (fechBusy) return;
-    fechBusy = true; fechMsg = '';
-    var r = semanaResumo(seg);
-    renderFech(); renderDay();
-    Store.sample().then(function (sample) {
-      if (!sample) throw new Error('indisponivel');
-      return sample.json(fechPrompt(r), { modelTier: 'default', cache: false });
-    }).then(function (x) {
-      var L = fechLocal(r);
-      Store.set('fechamentos', seg, {
-        seg: seg, nivel: L.nivel,
-        resumo: String(x.resumo || ''), pontos: L.pontos, ajuste: String(x.ajuste || ''),
-        comeu: Math.round(r.comeu), saldo: Math.round(r.saldo), nReg: r.nReg, criado: new Date().toISOString()
-      });
-    }).catch(function (e) {
-      fechMsg = e && e.message === 'indisponivel' ? ('A análise automática não está disponível aqui.' + window.semChave()) : 'Não consegui analisar agora. Tente de novo.';
-    }).then(function () { fechBusy = false; renderFech(); renderDay(); });
+    fechMsg = '';
+    var r = semanaResumo(seg), L = fechLocal(r), x = fechTexto(r);
+    Store.set('fechamentos', seg, {
+      seg: seg, nivel: L.nivel, resumo: x.resumo, pontos: L.pontos, ajuste: x.ajuste, origem: 'app',
+      comeu: Math.round(r.comeu), saldo: Math.round(r.saldo), nReg: r.nReg, criado: new Date().toISOString()
+    });
+    usoLocal('fechamento'); renderFech(); renderDay();
   }
   function irParaFechamento(seg) {
     histSel = addDias(seg, 6); histMes = histSel.slice(0, 7);
@@ -6308,7 +6337,7 @@ window.MOVES = (function () {
     });
     // Análise da IA
     var ab = h('div', { class: 'g-sep' });
-    ab.appendChild(h('h3', { class: 'recolhe', 'data-chave': 'ana-ia-ativ', text: 'Análise da IA' }));
+    ab.appendChild(h('h3', { class: 'recolhe', 'data-chave': 'ana-ia-ativ', text: 'Análise da semana' }));
     if (f && f.resumo) {
       var NV = { bom: 'Semana no caminho certo', ok: 'Dá para ajustar', atencao: 'Atenção' };
       var v = h('div', { class: 'verdict ' + f.nivel }, h('b', { text: NV[f.nivel] || NV.ok }), h('p', { text: f.resumo }));
@@ -6316,7 +6345,7 @@ window.MOVES = (function () {
       if (f.ajuste) v.appendChild(h('p', {}, h('b', { text: 'Próxima semana: ' }), document.createTextNode(f.ajuste)));
       ab.appendChild(v);
       if (f.comeu !== Math.round(r.comeu)) ab.appendChild(h('p', { class: 'tip', text: 'As refeições da semana mudaram depois desta análise. Analise de novo.' }));
-    } else ab.appendChild(h('p', { class: 'tip', text: r.dom > hoje ? 'A semana ainda está em andamento. O ideal é fechar no domingo, depois de fechar o dia.' : 'Toque para a IA avaliar a semana, inclusive o peso do fim de semana no resultado.' }));
+    } else ab.appendChild(h('p', { class: 'tip', text: r.dom > hoje ? 'A semana ainda está em andamento. O ideal é fechar no domingo, depois de fechar o dia.' : 'Toque para avaliar a semana, inclusive o peso do fim de semana no resultado.' }));
     // Só dá para fechar a semana a partir do domingo dela.
     if (r.dom <= hoje) {
       var bt = h('button', { type: 'button', class: 'go', id: 'fech-go', text: fechBusy ? 'Analisando...' : (f && f.resumo ? 'Analisar de novo' : 'Fechar a semana') });
@@ -6871,7 +6900,7 @@ window.MOVES = (function () {
   function renderDesempenho() {
     var v = $('v-desempenho'); if (!v) return;
     stravaBarras();
-    var det = $('d-detalhe'), sec = ['d-lista', 'd-esforco', 'd-cond', 'd-mapa'];
+    var det = $('d-detalhe'), sec = ['d-lista', 'g-pace', 'd-esforco', 'd-cond', 'd-mapa'];
     if (dSel) {
       sec.forEach(function (s2) { $(s2).hidden = true; });
       det.hidden = false; det.textContent = '';
@@ -6880,8 +6909,9 @@ window.MOVES = (function () {
     }
     det.hidden = true; det.textContent = '';
     sec.forEach(function (s2) { $(s2).hidden = false; });
+    $('g-pace').hidden = !trCorridas().length;
     if (v.hidden) return;
-    renderListaAtiv(); renderEsforco(); renderCond(); renderMapa();
+    renderListaAtiv(); if (!$('g-pace').hidden) grafPace(); renderEsforco(); renderCond(); renderMapa();
   }
   function renderHist() {
     var b = balDados(), segs = balSemanas(b), aj = balAjuste(b, segs).kcal;
@@ -7068,7 +7098,7 @@ window.MOVES = (function () {
     return mealsOf(data).filter(function (r) { return r.id !== exceto && r.v.tipo === tipo && typeof r.v.kcal === 'number' && !mealIdem(r.v.relato || ''); });
   }
   function mealReuso(m) {
-    return m && m.relato && !mealIdem(m.relato) && !m.foto && !m.receita && !(m.ajustes || []).length && typeof m.kcal === 'number' && m.origem !== 'receita';
+    return m && m.relato && !mealIdem(m.relato) && !m.foto && !m.receita && !(m.ajustes || []).length && typeof m.kcal === 'number' && m.origem !== 'receita' && m.origem !== 'parcial';
   }
   function mealIgual(relato, exceto) {
     var n = normTxt(relato); if (!n) return null;
@@ -7194,15 +7224,97 @@ window.MOVES = (function () {
     if (t.n) return fmtN(t.n, 1) + ' ' + ({ un: t.n > 1 ? 'unidades' : 'unidade', scoop: t.n > 1 ? 'scoops' : 'scoop', porcao: t.n > 1 ? 'porções' : 'porção' }[t.un] || t.un.replace('_', ' de ') + (t.n > 1 ? 's' : ''));
     return 'porção habitual';
   }
+  /* Alimentos escritos de outro jeito: "ovos grelhado" = "ovo grelhado", "milho cozido" = "milho verde cozido".
+     Só casa sozinho quando a diferença é plural, gênero, ordem ou uma palavra que não muda o alimento. */
+  var ALI_NEUTRO = { arroz: 'branco cozido', feijao: 'carioca cozido caldo', ovo: 'galinha cozido grelhado', cafe: 'coado preto', banana: 'prata cru', tomate: 'cru', cenoura: 'cru', alface: 'cru', pepino: 'cru',
+    espaguete: 'cozido', macarrao: 'cozido', milho: 'verde cozido', mamao: 'papaia papaya formosa cru', brocolis: 'cozido', batata: 'inglesa', morango: 'cru', manga: 'cru', maca: 'cru', melancia: 'cru', abacaxi: 'cru' };
+  var ALI_TAMANHO = { medio: 1, pequeno: 1, grande: 1, normal: 1, fresco: 1, fatiado: 1, picado: 1 };
+  // Peso médio de medidas caseiras (g), usado só quando o alimento é conhecido por 100 g mas não naquela medida.
+  var ALI_PESO = { ovo: { un: 50 }, arroz: { colher: 25, colher_sopa: 25, concha: 90, xicara: 160 }, feijao: { colher: 20, colher_sopa: 20, concha: 90 }, banana: { un: 70 }, maca: { un: 130 }, laranja: { un: 140 }, tomate: { un: 100, fatia: 15 }, cenoura: { un: 80 },
+    batata: { un: 140 }, mussarela: { fatia: 20 }, queijo: { fatia: 25 }, presunto: { fatia: 15 }, pao: { un: 50, fatia: 25 }, milho: { un: 100, colher: 20 }, azeite: { colher: 8, colher_sopa: 8, colher_cha: 3 }, oleo: { colher: 8, colher_sopa: 8, colher_cha: 3 }, manteiga: { colher: 10, colher_cha: 5 },
+    acucar: { colher: 12, colher_cha: 5 }, aveia: { colher: 12 }, mel: { colher: 20 }, requeijao: { colher: 15 }, farofa: { colher: 15 }, abobrinha: { colher: 25 }, manga: { un: 200 }, mamao: { un: 300, fatia: 120 }, melancia: { fatia: 200 }, cerveja: { un: 350, lata: 350, copo: 300 } };
+  var ALI_PESO_G = { copo: 200, xicara: 200, lata: 350, colher: 15, colher_sopa: 15, colher_sobremesa: 10, colher_cha: 5, concha: 90 };
+  function aliSing(w) {
+    if (w.length > 4 && /(oes|aes)$/.test(w)) w = w.replace(/(oes|aes)$/, 'ao'); else if (w.length > 3 && /[aeiou]s$/.test(w)) w = w.slice(0, -1);
+    if (w === 'pae') w = 'pao';
+    if (w === 'crua') return 'cru';
+    return w.length > 5 && /(ad|id)a$/.test(w) ? w.slice(0, -1) + 'o' : w === 'media' ? 'medio' : w === 'pequena' ? 'pequeno' : w === 'frita' ? 'frito' : w === 'fresca' ? 'fresco' : w;
+  }
+  function aliToks(nome) {
+    var n = aliNorm(nome).replace(/[^a-z0-9 ]+/g, ' ').replace(/\bsem (\w+)/g, function (m, x) { return 'sem' + aliSing(x); });
+    var ws = n.split(/\s+/).filter(function (w) { return w && !ALI_STOP[w]; }).map(aliSing), v = {};
+    return ws.filter(function (w) { if (v[w]) return false; v[w] = 1; return true; });
+  }
+  function aliCanon(nome) {
+    var ws = aliToks(nome), hd = ws[0], nt = {};
+    String(ALI_NEUTRO[hd] || '').split(' ').forEach(function (w) { nt[w] = 1; });
+    return ws.filter(function (w, i) { return i === 0 || !(nt[w] || ALI_TAMANHO[w]); }).sort().join(' ');
+  }
+  function aliPesoMedida(t) {
+    if (t.g) return t.g; if (!t.n) return null;
+    var hd = aliToks(t.nome)[0], g = (ALI_PESO[hd] || {})[t.un] || (t.un === 'un' ? null : ALI_PESO_G[t.un]);
+    return g ? g * t.n : null;
+  }
+  function aliGramas(a, t) {
+    if (t.g) return t.g; if (!t.n) return null;
+    var u = a && a.un && (a.un[t.un] || (Object.keys(a.un).length === 1 && t.un === 'un' && a.un[Object.keys(a.un)[0]]));
+    return u && u.gramas ? u.gramas * t.n : aliPesoMedida(t);
+  }
+  // Valor do alimento; se só há valores por 100 g, usa o peso médio da medida caseira.
+  function aliValorMed(a, t) {
+    var v = aliValor(a, t); if (v || !a || t.amb) return v ? { v: v } : null;
+    var g = a.g100 && t.n ? aliPesoMedida(t) : null;
+    return g ? { v: aliMult(a.g100, g / 100), est: g } : null;
+  }
+  var ALI_CONF = { usuario: 4, rotulo: 4, manual: 4, escolha: 3, ajuste: 3 };
+  function aliSemelhante(t) {
+    if (!t.nome || t.amb) return null;
+    var c = aliCanon(t.nome), all = Store.all('alimentos') || {}, best = null;
+    Object.keys(all).forEach(function (k) {
+      var a = all[k]; if (k === '_meta' || !a || !a.alias || aliCanon(a.alias) !== c) return;
+      var x = aliValorMed(a, t); if (!x) return;
+      var pt = (x.est ? 0 : 10) + (ALI_CONF[a.fonte] || 0) + Math.min(a.n || 0, 9) / 10;
+      if (!best || pt > best.pt) best = { a: a, v: x.v, est: x.est, pt: pt };
+    });
+    if (best) return best;
+    // Mesmo nome na TACO ("mandioca cozida" = "Mandioca, cozida").
+    var tc = TACO && TACO.filter(function (x) { return x.v[1] > 0 && aliCanon(x.v[0]) === c; })[0];
+    if (tc) { var at = tacoAli(tc), y = aliValorMed(at, t); if (y) return { a: at, v: y.v, est: y.est, taco: true }; }
+    return null;
+  }
+  function tacoAli(x) { var v = x.v; return { nome: aliNomeLimpo(String(v[0]).replace(/,\s*/g, ' ')), alias: v[0], g100: { kcal: v[1], p: v[2], g: v[3], c: v[4] }, taco: true }; }
+  // Sugestões para um alimento que o app não reconheceu: a tabela da pessoa e a TACO, as mais parecidas primeiro.
+  function aliCandidatos(txt, max) {
+    var q = aliToks(txt); if (!q.length) return [];
+    var out = [], vis = {};
+    function nota(nome, extra) {
+      var ts = aliToks(nome), ok = q.filter(function (w) { return ts.some(function (z) { return z === w || (w.length > 3 && z.indexOf(w) === 0); }); }).length;
+      return ok ? ok / q.length + ok / ts.length * .5 + (ts[0] === q[0] ? .3 : 0) + extra : 0;
+    }
+    var all = Store.all('alimentos') || {};
+    Object.keys(all).forEach(function (k) { var a = all[k]; if (k === '_meta' || !a || !a.g100) return; var n = Math.max(nota(a.alias || '', .15), nota(a.nome || '', .15)); if (n >= .6) out.push({ n: n, a: a }); });
+    (TACO || []).forEach(function (x) { if (!(x.v[1] > 0)) return; var n = nota(x.v[0], 0); if (n >= .6) out.push({ n: n, a: tacoAli(x) }); });
+    // Havendo opções do mesmo alimento (mesma primeira palavra), mostra só elas.
+    var mesmo = out.filter(function (o) { return aliToks(o.a.nome).concat(aliToks(o.a.alias || '')).indexOf(q[0]) >= 0; }); if (mesmo.length) out = mesmo;
+    return out.sort(function (a, b) { return b.n - a.n; }).filter(function (o) { var k = aliCanon(o.a.nome); if (vis[k]) return false; vis[k] = 1; return true; }).slice(0, max || 5).map(function (o) { return o.a; });
+  }
+  // Resolve um trecho: o que a pessoa já escolheu nesta refeição, alimento conhecido, receita pelo nome ou nome parecido.
+  function aliResolve(t, resolv) {
+    var rs = resolv && resolv[t.txt];
+    if (rs) return { nome: rs.nome, v: rs.v, gramas: rs.gramas || t.g || null, fora: rs.fora };
+    var a = aliGet(t.nome), v = aliValor(a, t);
+    if (v) return { nome: a.nome || t.nome, v: v, gramas: aliGramas(a, t) };
+    var rv = recDoRelato(t); if (rv) return { nome: 'Receita: ' + rv.nome, v: rv.v, gramas: t.g };
+    var s = aliSemelhante(t);
+    return s ? { nome: s.a.nome || t.nome, v: s.v, gramas: s.est || aliGramas(s.a, t), est: s.est, taco: s.taco } : null;
+  }
   // Lê o relato inteiro e calcula o que já é conhecido; "faltam" lista os trechos que precisam da IA.
-  function aliCalcula(relato) {
+  function aliCalcula(relato, resolv) {
     var ts = aliTrechos(relato).map(aliLe), itens = [], faltam = [];
     ts.forEach(function (t, i) {
-      var a = aliGet(t.nome), v = aliValor(a, t);
-      // Receita salva escrita pelo nome ("226 g de mousse de morango fit"): usa a versão atual dela.
-      if (!v) { var rv = recDoRelato(t); if (rv) { a = { nome: 'Receita: ' + rv.nome }; v = rv.v; } }
+      var a = aliResolve(t, resolv), v = a && a.v;
       if (!v) { faltam.push(i); itens.push(null); return; }
-      itens.push({ nome: a.nome || t.nome, quantidade: aliQtd(t), kcal: Math.round(v.kcal), proteina_g: Math.round(v.p * 10) / 10, gordura_g: Math.round(v.g * 10) / 10, carbo_g: Math.round(v.c * 10) / 10, conhecido: true });
+      itens.push({ fora: a.fora, est: a.est, taco: a.taco, gramas: a.gramas, nome: a.nome || t.nome, quantidade: aliQtd(t) + (a.est ? ', cerca de ' + fmtN(a.est, 0) + ' g' : ''), kcal: Math.round(v.kcal), proteina_g: Math.round(v.p * 10) / 10, gordura_g: Math.round(v.g * 10) / 10, carbo_g: Math.round(v.c * 10) / 10, conhecido: true });
     });
     return { trechos: ts, itens: itens, faltam: faltam, temPad: ts.some(function (t) { return !t.g && !t.n; }) };
   }
@@ -7341,7 +7453,7 @@ window.MOVES = (function () {
     ks = ks.filter(function (k) { return !f || k.replace(/_/g, ' ').indexOf(f) > -1 || aliNorm(todos[k].nome).indexOf(f) > -1; })
       .sort(function (a, b) { return (todos[a].nome || a).localeCompare(todos[b].nome || b, 'pt-BR'); });
     if (!ks.length) { box.appendChild(h('p', { class: 'tip', text: f ? 'Nenhum alimento com esse nome.' : 'Ainda nenhum alimento conhecido. Eles aparecem conforme as refeições são calculadas.' })); return; }
-    var FT = { historico: 'do histórico', ia: 'calculado pela IA', usuario: 'corrigido por você' };
+    var FT = { historico: 'do histórico', ia: 'calculado pela IA', usuario: 'corrigido por você', escolha: 'escolhido por você', rotulo: 'do rótulo', manual: 'informado por você', ajuste: 'ajustado' };
     ks.forEach(function (k) {
       var a = todos[k], it = h('div', { class: 'ali-it', id: 'ali-' + k });
       it.appendChild(h('h3', { text: a.nome || a.alias }));
@@ -7381,7 +7493,7 @@ window.MOVES = (function () {
         eb.addEventListener('click', function () { aliEdita = k; renderAli(); });
         var db = h('button', { type: 'button', class: 'link', id: 'ali-apagar-' + k, text: 'Apagar' });
         db.addEventListener('click', function () {
-          if (!db.dataset.sure) { db.dataset.sure = '1'; db.textContent = 'Confirmar: a próxima vez vai para a IA'; return; }
+          if (!db.dataset.sure) { db.dataset.sure = '1'; db.textContent = window.IA_LIGADA ? 'Confirmar: a próxima vez vai para a IA' : 'Confirmar: a próxima vez o app pergunta'; return; }
           Store.del('alimentos', k); renderAli();
         });
         acoes.appendChild(eb); acoes.appendChild(db);
@@ -7391,9 +7503,91 @@ window.MOVES = (function () {
     });
   }
   document.addEventListener('toggle', function (e) { if (e.target && e.target.id === 'ali-box') { aliAberto = e.target.open; renderAli(); } }, true);
+  /* "Qual é este alimento?": aparece quando o app não reconhece um item. A escolha fica aprendida. */
+  var pendDraft = {};
+  function pendBox(chave, pends, resolve) {
+    var box = h('div', { class: 'pend-box' });
+    box.appendChild(h('b', { text: pends.length === 1 ? 'Falta 1 item' : 'Faltam ' + pends.length + ' itens' }));
+    pends.forEach(function (txt, i) {
+      var t = aliLe(txt), kk = chave + '|' + txt, d = pendDraft[kk] = pendDraft[kk] || { q: '', g: aliPesoMedida(t) || '', man: false }, uid = 'pend-' + chave + '-' + i;
+      var it = h('div', { class: 'pend-it' }), msg = h('p', { class: 'side-note', role: 'status' });
+      it.appendChild(h('p', {}, document.createTextNode('Qual é: '), h('strong', { text: txt }), document.createTextNode('?')));
+      var gi = null;
+      if (!t.g || t.amb) {
+        gi = h('input', { type: 'number', inputmode: 'decimal', id: uid + '-g', placeholder: 'g ou ml' }); gi.value = d.g;
+        gi.addEventListener('input', function () { d.g = gi.value; msg.textContent = ''; });
+        it.appendChild(h('div', { class: 'field' }, h('label', { for: gi.id, text: 'Peso total (g ou ml)' + (aliPesoMedida(t) ? ', média; corrija se souber' : '') }), gi));
+      }
+      function gramas() { return t.g && !t.amb ? t.g : num(d.g); }
+      function fim(nome, v, g, fora) {
+        if (!fora) aliAprende(t, { kcal: v.kcal, p: v.p, g: v.g, c: v.c, gramas: g || null }, nome, 'escolha', true);
+        delete pendDraft[kk];
+        resolve(txt, { nome: nome, v: v, gramas: g || null, fora: !!fora });
+      }
+      var lista = h('div', { class: 'pend-op' });
+      function ops() {
+        lista.textContent = '';
+        var cs = aliCandidatos(d.q || t.nome, d.q ? 8 : 4);
+        cs.forEach(function (a) {
+          var b = h('button', { type: 'button', class: 'pend-bt' }, h('span', { text: a.nome }), h('small', { text: nInt(a.g100.kcal) + ' kcal/100 g' + (a.taco ? ' · TACO' : ' · sua tabela') }));
+          b.addEventListener('click', function () { var g = gramas(); if (!(g > 0)) { msg.textContent = 'Informe o peso primeiro.'; if (gi) gi.focus(); return; } fim(a.nome, aliMult(a.g100, g / 100), g); });
+          lista.appendChild(b);
+        });
+        if (!cs.length) lista.appendChild(h('p', { class: 'tip', text: d.q ? 'Nada com esse nome.' : 'Não achei nada parecido. Busque por outro nome ou digite os valores.' }));
+      }
+      ops();
+      var bq = h('input', { type: 'search', id: uid + '-q', placeholder: 'Buscar outro alimento', 'aria-label': 'Buscar outro alimento' }); bq.value = d.q;
+      bq.addEventListener('input', function () { d.q = bq.value.trim(); ops(); });
+      it.appendChild(lista); it.appendChild(bq);
+      var mk = h('input', { type: 'number', inputmode: 'numeric', id: uid + '-k' }), mp = h('input', { type: 'number', inputmode: 'decimal', id: uid + '-p' }), mg = h('input', { type: 'number', inputmode: 'decimal', id: uid + '-f' });
+      var ok = h('button', { type: 'button', class: 'howbtn', id: uid + '-ok', text: 'Usar estes valores' });
+      ok.addEventListener('click', function () {
+        if (mk.value === '' || !(num(mk.value) >= 0)) { mk.focus(); return; }
+        var k = num(mk.value), pr = num(mp.value) || 0, gd = num(mg.value) || 0;
+        fim(aliNomeLimpo(t.nome || txt).replace(/^./, function (x) { return x.toUpperCase(); }), { kcal: k, p: pr, g: gd, c: Math.max(0, (k - 4 * pr - 9 * gd) / 4) }, gramas());
+      });
+      it.appendChild(h('details', { class: 'mais' }, h('summary', { text: 'Digitar os valores' }),
+        h('div', { class: 'ali-ed' }, h('label', { for: mk.id }, document.createTextNode('kcal (total)'), mk), h('label', { for: mp.id }, document.createTextNode('Proteína (g)'), mp), h('label', { for: mg.id }, document.createTextNode('Gordura (g)'), mg)), ok));
+      var ig = h('button', { type: 'button', class: 'link', id: uid + '-fora', text: 'Não contar este item' });
+      ig.addEventListener('click', function () { fim(txt, { kcal: 0, p: 0, g: 0, c: 0 }, null, true); });
+      it.appendChild(ig); it.appendChild(msg); box.appendChild(it);
+    });
+    return box;
+  }
+  function recItem(rq) { return { nome: 'Receita: ' + rq.nome, quantidade: rq.quantidade, kcal: rq.kcal, proteina_g: rq.proteina_g, gordura_g: rq.gordura_g, carbo_g: rq.carbo_g }; }
+  // Cálculo só com o app (IA desligada). O que não for reconhecido fica em "pend" para a pessoa escolher.
+  function mealSemIA(id, doc, cal, forca) {
+    var tem = typeof doc.kcal === 'number' && doc.origem !== 'parcial', faltam = cal ? cal.faltam.map(function (i) { return cal.trechos[i].txt; }) : [];
+    if (!cal || (forca && tem && (faltam.length || (doc.ajustes || []).length))) {
+      foodMsg[id] = !cal ? (doc.foto ? 'Com a IA desligada, o app não lê a foto. Toque em Editar e escreva o que comeu, ou preencha os valores abaixo.' : 'Escreva o que comeu para o app calcular.')
+        : 'Mantive os valores que já estavam aqui: ' + (faltam.length ? 'o app não reconhece ' + faltam.join(', ') + '. ' : 'esta refeição tem ajustes que só a IA aplicava. ') + 'Para refazer, toque em Editar e mude o texto.';
+      renderFood(); return;
+    }
+    foodMsg[id] = '';
+    var its = cal.itens.filter(function (x) { return x && !x.fora; });
+    if (doc.receita) its.unshift(recItem(doc.receita));
+    var nt = ['Calculado pelo app, sem IA.'];
+    if (its.some(function (x) { return x.est; })) nt.push('Peso médio usado em: ' + its.filter(function (x) { return x.est; }).map(function (x) { return x.nome; }).join(', ') + '.');
+    if (its.some(function (x) { return x.taco; })) nt.push('Da tabela TACO: ' + its.filter(function (x) { return x.taco; }).map(function (x) { return x.nome; }).join(', ') + '.');
+    if (mealObs(doc).length) nt.push('A observação não muda o cálculo; se for o caso, ajuste as quantidades.');
+    doc._id = id;
+    if (faltam.length) nt[0] = 'Total parcial: falta ' + faltam.join(', ') + '.';
+    mealAplica(doc, its, nt.join(' ')); delete doc._id;
+    if (faltam.length) { doc.pend = faltam; doc.origem = 'parcial'; doc.avaliacao = null; }
+    else { delete doc.pend; doc.origem = 'local'; usoLocal('refeicao'); }
+    delete doc.ajustes;
+    Store.set('refeicoes', id, doc); renderFood();
+  }
+  var tacoFalhou = false;
   function calcMeal(id, forca) {
     var doc = Store.get('refeicoes', id);
     if (!doc) return;
+    // A tabela TACO entra no reconhecimento: carrega antes do primeiro cálculo.
+    if (doc.relato && !TACO && !tacoFalhou) {
+      foodBusy[id] = true; renderFood();
+      tacoCarrega().catch(function () { tacoFalhou = true; setTimeout(function () { tacoFalhou = false; }, 60000); }).then(function () { delete foodBusy[id]; calcMeal(id, forca); });
+      return;
+    }
     if (doc.receita && !doc.relato && !doc.foto && !(doc.ajustes || []).length) { aplicaReceitaSo(id); renderFood(); return; }
     var idem = doc.relato && !doc.foto && !(doc.ajustes || []).length ? mealIdem(doc.relato) : null;
     if (idem) {
@@ -7416,14 +7610,17 @@ window.MOVES = (function () {
     }
     // Relato simples (sem correções nem receita): calcula no app o que já é conhecido e pede à IA só o resto.
     // Com observação ("não comi a gordura"), a IA ajusta os valores: o cálculo local ignoraria isso.
-    var cal = doc.relato && !doc.obs && !(doc.ajustes || []).length ? aliCalcula(doc.relato) : null;
+    var ia = !!window.IA_LIGADA;
+    var cal = doc.relato && (!ia || (!doc.obs && !(doc.ajustes || []).length)) ? aliCalcula(doc.relato, doc.resolv) : null;
     if (cal && !cal.trechos.length) cal = null;
-    if (cal && doc.receita && (forca || cal.faltam.length || doc.foto)) cal = null;
+    if (ia && cal && doc.receita && (forca || doc.foto)) cal = null;
     var exclui = {}; (doc.ia_trechos || []).forEach(function (n) { exclui[n] = 1; });
-    if (cal) cal.trechos.forEach(function (t, i) { if (exclui[t.nome] && cal.itens[i]) { cal.itens[i] = null; cal.faltam.push(i); } });
+    if (cal) cal.trechos.forEach(function (t, i) { if (exclui[t.nome] && cal.itens[i] && !(doc.resolv && doc.resolv[t.txt])) { cal.itens[i] = null; cal.faltam.push(i); } });
+    if (!ia) { mealSemIA(id, doc, cal, forca); return; }
     if (cal && !forca && !cal.faltam.length && !(doc.foto && cal.temPad)) {
+      cal.itens = cal.itens.filter(function (x) { return !x.fora; }); delete doc.pend;
       doc._id = id;
-      if (doc.receita) { var rq = doc.receita; cal.itens = [{ nome: 'Receita: ' + rq.nome, quantidade: rq.quantidade, kcal: rq.kcal, proteina_g: rq.proteina_g, gordura_g: rq.gordura_g, carbo_g: rq.carbo_g }].concat(cal.itens); }
+      if (doc.receita) { var rq = doc.receita; cal.itens = [recItem(rq)].concat(cal.itens); }
       mealAplica(doc, cal.itens, 'Calculado pelo app com alimentos que você já registrou' + (doc.foto ? '; a foto não foi analisada (toque em Recalcular para usar a IA).' : '.'));
       delete doc._id; doc.origem = 'local';
       Store.set('refeicoes', id, doc); usoLocal('refeicao'); renderFood(); return;
@@ -7457,7 +7654,8 @@ window.MOVES = (function () {
         (porT[0] || []).forEach(function (x) { itens.push({ nome: String(x.nome || 'Item da foto'), quantidade: String(x.quantidade || ''), kcal: Number(x.kcal) || 0, proteina_g: Number(x.proteina_g) || 0, gordura_g: Number(x.gordura_g) || 0, carbo_g: Number(x.carbo_g) || 0 }); });
         if (!itens.length || cal.faltam.some(function (i) { return !(porT[i + 1] || []).length; })) throw new Error('itens');
         var conhec = cal.itens.filter(Boolean).length;
-        cur._id = id;
+        if (cur.receita) itens.unshift(recItem(cur.receita));
+        delete cur.pend; cur._id = id;
         mealAplica(cur, itens, String(r.observacao || '') + (conhec ? (r.observacao ? ' ' : '') + conhec + (conhec === 1 ? ' item veio' : ' itens vieram') + ' dos alimentos já conhecidos.' : ''));
         delete cur._id; cur.origem = 'estimativa';
         Store.set('refeicoes', id, cur);
@@ -7495,7 +7693,7 @@ window.MOVES = (function () {
       // A avaliação sai sempre do app, com a mesma régua (e olhando o dia inteiro), não da IA.
       cur.avaliacao = mealAval(cur, id, { kcal: cur.kcal, p: cur.proteina_g, g: cur.gordura_g }, cur.itens);
       cur.observacao = String(r.observacao || '');
-      cur.origem = 'estimativa';
+      cur.origem = 'estimativa'; delete cur.pend;
       Store.set('refeicoes', id, cur);
     }).catch(function (e) {
       foodMsg[id] = e && e.message === 'indisponivel'
@@ -7662,7 +7860,7 @@ window.MOVES = (function () {
   function mealCard(id, m) {
     if (foodEdit && foodEdit.id === id) return mealEdit(id, m);
     var semK = m.kcal === null || m.kcal === undefined;
-    var total = h('div', { class: 'mh-tot' }, h('b', { text: semK ? (foodBusy[id] ? 'Calculando...' : 'Sem cálculo') : nInt(m.kcal) + ' kcal' }), semK ? null : h('span', { text: nInt(m.proteina_g) + ' g prot.' }));
+    var total = h('div', { class: 'mh-tot' }, h('b', { text: semK ? (foodBusy[id] ? 'Calculando...' : 'Sem cálculo') : nInt(m.kcal) + ' kcal' + (m.origem === 'parcial' ? ' (parcial)' : '') }), semK ? null : h('span', { text: nInt(m.proteina_g) + ' g prot.' }));
     var hr = m.criado ? new Date(m.criado) : null, hrs = hr && !isNaN(hr) ? String(hr.getHours()).padStart(2, '0') + ':' + String(hr.getMinutes()).padStart(2, '0') : '';
     var ic = h('span', { class: 'mh-ic mh-' + (m.tipo || 'outro'), 'aria-hidden': 'true' }); ic.innerHTML = MEAL_IC[m.tipo] || MEAL_IC.outro;
     var card = h('article', { class: 'meal', id: 'meal-' + id },
@@ -7683,13 +7881,17 @@ window.MOVES = (function () {
       card.appendChild(h('div', { class: 'verdict ' + avNv }, h('b', { text: AV_REF[avNv] || AV_REF.ok }), h('p', { text: avTx })));
     }
     if (m.observacao) card.appendChild(h('p', { class: 'tip', text: m.observacao }));
+    if (m.origem === 'parcial' && (m.pend || []).length) card.appendChild(pendBox(id, m.pend, function (txt, r) {
+      var c = Store.get('refeicoes', id); if (!c) return;
+      c.resolv = Object.assign({}, c.resolv || {}); c.resolv[txt] = r; Store.set('refeicoes', id, c); calcMeal(id);
+    }));
     var k = h('input', { id: 'f-kcal-' + id, type: 'number', inputmode: 'numeric', min: '0' });
     var p = h('input', { id: 'f-prot-' + id, type: 'number', inputmode: 'numeric', min: '0' });
     if (m.kcal !== null && m.kcal !== undefined) k.value = m.kcal;
     if (m.proteina_g !== null && m.proteina_g !== undefined) p.value = m.proteina_g;
     function edit() {
       var c = Store.get('refeicoes', id); if (!c) return;
-      c.kcal = num(k.value); c.proteina_g = num(p.value); c.origem = 'ajustado';
+      c.kcal = num(k.value); c.proteina_g = num(p.value); c.origem = 'ajustado'; delete c.pend;
       Store.set('refeicoes', id, c);
       renderFoodSummary();
     }
@@ -7739,7 +7941,7 @@ window.MOVES = (function () {
       arec = h('button', { type: 'button', class: 'link', id: 'frec-' + id, text: 'Salvar como receita' });
       arec.addEventListener('click', function () { refeicaoParaReceita(id); });
     }
-    card.appendChild(h('div', { class: 'photo-row' }, edt, ajb, again, rep, del, arec));
+    card.appendChild(h('div', { class: 'photo-row' }, edt, window.IA_LIGADA ? ajb : null, again, rep, del, arec));
     if (foodAdj[id]) card.appendChild(adjBox(id));
     return card;
   }
@@ -7970,38 +8172,31 @@ window.MOVES = (function () {
     var m1 = ms.length ? Store.get('medidas', ms[ms.length - 1]) : null, m0 = ms.length > 1 ? Store.get('medidas', ms[ms.length - 2]) : null;
     pontos.push((m1 && m0 && m1.cintura && m0.cintura ? 'Cintura ' + cm1(m1.cintura) + ' (' + sinalCm(m1.cintura - m0.cintura) + ' desde ' + br(ms[ms.length - 2]) + '). ' : '') + tr + (tr === 1 ? ' atividade' : ' atividades') + ' na semana' + (n ? ', saldo estimado de ' + (sal > 0 ? '+' : '') + nInt(sal) + ' kcal.' : '.'));
     var nivel = t.nivel || (n >= 4 && sal < 0 && pr / n >= pm.min * 0.9 ? 'bom' : 'ok');
-    return { nivel: nivel, pontos: pontos, tmsg: t.msg || '' };
+    return { nivel: nivel, pontos: pontos, tmsg: t.msg || '', n: n, pr: n ? pr / n : 0, tr: tr, pm: pm };
   }
-  function semPrompt(dPes) {
-    var L = semLocal(dPes);
-    return 'Analise a semana de ' + pessoaTxt() + ' de ' + BAL.altura + ' cm que quer emagrecer preservando músculo (meta ' + PESO_META + ' kg). ' +
-      'Números já calculados pelo app para a pesagem de ' + br(dPes) + ': ' + L.pontos.join(' ') + (L.tmsg ? ' Leitura do app: ' + L.tmsg : '') + ' ' +
-      'Bioimpedância oscila até 1 kg com água; julgue pela tendência. ' +
-      'A pesagem é feita ao acordar, antes de comer: só os dias anteriores a ' + br(dPes) + ' a explicam; nunca cite eventos ou refeições do próprio dia ou posteriores. ' +
-      'Escreva só: um resumo de até 2 frases curtas que interprete esses números e uma ação principal para a próxima semana. Não invente dados, não sugira jejum nem cortes radicais; se faltam registros, diga isso. ' +
-      'Responda com JSON: {"resumo":"texto","ajuste":"texto"}';
+  // Leitura da pesagem por regras: a tendência das últimas semanas vale mais que uma pesagem só.
+  function semTexto(dPes, L) {
+    var all = Store.all('peso') || {}, ks = Object.keys(all).filter(function (k) { return all[k] && all[k].kg; }).sort(), i = ks.indexOf(dPes), tn = i >= 0 ? pesoTend(ks, all, i) : null, txt, aj;
+    if (!tn) txt = 'Ainda há poucas pesagens para falar em tendência. Uma pesagem isolada varia até 1 kg só com água.';
+    else {
+      var pct = -tn.sem / all[dPes].kg * 100, res = tn.esp !== null ? all[dPes].kg - tn.esp : null;
+      txt = tn.sem < -.1 ? 'A tendência é de perder ' + kg1(-tn.sem) + ' kg por semana, ' + (pct > 1.2 ? 'um ritmo rápido' : pct >= .4 ? 'dentro do recomendado' : 'devagar, mas no caminho') + '.' : tn.sem > .1 ? 'A tendência das últimas semanas é de ganhar ' + kg1(tn.sem) + ' kg por semana.' : 'O peso está estável nas últimas semanas.';
+      if (res !== null) txt += Math.abs(res) <= tn.tol ? ' Esta pesagem está dentro da oscilação normal.' : res > 0 ? ' Esta pesagem ficou acima da linha: sal, líquido e intestino pesam nisso, então espere a próxima antes de concluir.' : ' Esta pesagem ficou abaixo da linha; confirme na próxima.';
+    }
+    if (L.n < 4) aj = 'Registre as refeições em pelo menos 5 dias, para dar para comparar a balança com o que você comeu.';
+    else if (L.pr < L.pm.min * .9) aj = faltaProt(L.pm.min - L.pr);
+    else if (tn && tn.sem < -.1 && -tn.sem / all[dPes].kg * 100 > 1.2) aj = 'Segure o ritmo: coma mais perto da meta e mantenha a musculação, para não perder músculo.';
+    else if (tn && tn.sem >= -.1 && tn.n >= 4) aj = 'Se a próxima pesagem repetir isso, reveja as porções que você estima sem balança, a bebida e o fim de semana.';
+    else if (L.tr < 3) aj = 'Mantenha a alimentação e encaixe pelo menos 3 treinos.';
+    else aj = 'Continue igual: o plano está funcionando.';
+    return { resumo: txt, ajuste: aj };
   }
   function analisaSemana(dPes, auto) {
-    if (semBusy) return;
     if (auto && (Store.get('semanas', dPes) || semTentou[dPes])) return;
-    semTentou[dPes] = 1;
-    semBusy = true; semMsg = '';
-    // Marca antes de chamar, para outro aparelho aberto não pedir a mesma análise.
-    Store.set('semanas', dPes, { data: dPes, pendente: true, criado: new Date().toISOString() });
-    renderSaude(); renderAnaSemana();
-    Store.sample().then(function (sample) {
-      if (!sample) throw new Error('indisponivel');
-      return sample.json(semPrompt(dPes), { modelTier: 'default', cache: false });
-    }).then(function (r) {
-      Store.set('semanas', dPes, {
-        data: dPes, nivel: semLocal(dPes).nivel,
-        resumo: String(r.resumo || ''), pontos: semLocal(dPes).pontos,
-        ajuste: String(r.ajuste || ''), criado: new Date().toISOString()
-      });
-    }).catch(function (e) {
-      Store.del('semanas', dPes);
-      semMsg = e && e.message === 'indisponivel' ? ('A análise automática não está disponível aqui.' + window.semChave()) : 'Não consegui analisar agora. Tente de novo.';
-    }).then(function () { semBusy = false; renderSaude(); renderAnaSemana(); });
+    semTentou[dPes] = 1; semMsg = '';
+    var L = semLocal(dPes), x = semTexto(dPes, L);
+    Store.set('semanas', dPes, { data: dPes, nivel: L.nivel, resumo: x.resumo, pontos: L.pontos, ajuste: x.ajuste, origem: 'app', criado: new Date().toISOString() });
+    usoLocal('semana'); renderSaude(); renderAnaSemana();
   }
   function blocoSemana(box, dPes, titulo) {
     var semT = box.appendChild(h('h3', { class: 'recolhe', 'data-chave': 'ana-pesagem', text: titulo || 'Análise da pesagem' }));
@@ -8312,7 +8507,7 @@ window.MOVES = (function () {
             if (!r || !r.nome) throw new Error('vazio');
             form({ nome: String(r.nome).slice(0, 120), data: String(r.data || '').slice(0, 10), resultado: String(r.resultado || '').slice(0, 900) }, -1);
             lm.textContent = 'Confira e toque em Salvar.';
-          }).catch(function (e) { lm.textContent = e && e.message === 'indisponivel' ? 'A IA não está disponível agora.' : 'Não consegui ler o laudo. Tente uma foto mais nítida.'; })
+          }).catch(function (e) { lm.textContent = e && e.message === 'indisponivel' ? ('Não dá para ler agora.' + window.semChave()) : 'Não consegui ler o laudo. Tente uma foto mais nítida.'; })
             .then(function () { lb.disabled = false; });
         });
         d.appendChild(lb); d.appendChild(fi); d.appendChild(lm);
@@ -9278,8 +9473,38 @@ window.MOVES = (function () {
       recPendTent[id] = 1; calcRec(id);
     });
   }
+  // Tempero, água e "a gosto" contam zero.
+  var REC_ZERO = /\ba gosto\b|^(agua|gelo|sal|pimenta|vinagre|fermento|bicarbonato|oregano|louro|salsa|salsinha|cebolinha|cheiro verde|coentro|manjericao|canela|curcuma|acafrao|paprica|cominho|colorau|noz moscada|tempero|adocante|essencia)\b(?! de coco)/;
+  function recLocal(r) {
+    var itens = [], faltam = [], tot = { kcal: 0, p: 0, g: 0, c: 0 }, semPeso = 0;
+    recLinhas(r.ingredientes).forEach(function (x) {
+      var txt = (((x.q || '').trim() ? x.q.trim() + ' ' : '') + x.n).replace(/\bcol\.\s*/i, 'colher de ').replace(/\bx[ií]c\.\s*/i, 'xicara ').replace(/colher de (?!sopa|ch[aá]|sobremesa)(de )?/i, 'colher ').trim();
+      var t = aliLe(txt), zero = REC_ZERO.test(aliNorm(t.nome)) || /\ba gosto\b/.test(aliNorm(txt));
+      var a = (r.resolv || {})[txt] || !zero ? aliResolve(t, r.resolv) : { nome: x.n, v: { kcal: 0, p: 0, g: 0, c: 0 }, gramas: t.g };
+      if (!a) { faltam.push(txt); return; }
+      if (a.fora) return;
+      if (!a.gramas && !zero) semPeso++;
+      ['kcal', 'p', 'g', 'c'].forEach(function (k) { tot[k] += a.v[k] || 0; });
+      itens.push({ nome: a.nome, quantidade: t.g ? fmtN(t.g, 0) + ' g' : t.n ? aliQtd(t) + (a.gramas ? ' · ' + String(Math.round(a.gramas)) + ' g' : '') : x.q || '', kcal: Math.round(a.v.kcal), proteina_g: Math.round((a.v.p || 0) * 10) / 10, gordura_g: Math.round((a.v.g || 0) * 10) / 10, carbo_g: Math.round((a.v.c || 0) * 10) / 10 });
+    });
+    return { nome: '', porcoes: r.porcoes || 1, itens: itens, faltam: faltam, total: { kcal: tot.kcal, proteina_g: tot.p, gordura_g: tot.g, carbo_g: tot.c },
+      observacao: 'Somado pelo app, sem IA; água e temperos contam zero.' + (semPeso ? ' Sem peso conhecido em ' + semPeso + (semPeso === 1 ? ' ingrediente' : ' ingredientes') + ': informe o peso pronto.' : '') };
+  }
   function calcRec(id) {
     var r = Store.get('receitas', id); if (!r) return;
+    if (!TACO && !tacoFalhou) {
+      recBusy[id] = true; renderRec();
+      tacoCarrega().catch(function () { tacoFalhou = true; setTimeout(function () { tacoFalhou = false; }, 60000); }).then(function () { delete recBusy[id]; calcRec(id); });
+      return;
+    }
+    var lc = (r.ingredientes || '').trim() ? recLocal(r) : null;
+    if (lc && !lc.faltam.length && lc.itens.length) { recMsg[id] = ''; recGrava(id, r, lc); usoLocal('receita'); renderRec(); renderRecPick(); return; }
+    if (!window.IA_LIGADA) {
+      delete r.calc_pendente;
+      if (lc && lc.faltam.length) { r.pend = lc.faltam; recMsg[id] = 'Falta escolher ' + lc.faltam.length + (lc.faltam.length === 1 ? ' ingrediente.' : ' ingredientes.'); }
+      else recMsg[id] = 'Com a IA desligada, o app não lê a foto. Escreva os ingredientes para calcular.';
+      Store.set('receitas', id, r); renderRec(); renderRecPick(); return;
+    }
     recBusy[id] = true; recMsg[id] = ''; renderRec();
     Store.sample().then(function (sample) {
       if (!sample) throw new Error('indisponivel');
@@ -9289,8 +9514,13 @@ window.MOVES = (function () {
         if (b) o.images = [b];
         return sample.json(recPrompt(r), o);
       });
-    }).then(function (x) {
+    }).then(function (x) { recGrava(id, r, x); }).catch(function (e) {
+      recMsg[id] = e && e.message === 'indisponivel' ? ('O cálculo automático não está disponível aqui.' + window.semChave()) : 'Não consegui calcular agora. Toque em Recalcular.';
+    }).then(function () { delete recBusy[id]; renderRec(); renderRecPick(); });
+  }
+  function recGrava(id, r, x) {
       var c = Store.get('receitas', id); if (!c) return;
+      delete c.pend;
       // A receita mudou enquanto a IA calculava: este resultado é de um texto antigo e fica de fora.
       if ((c.ingredientes || '') !== (r.ingredientes || '') || (c.porcoes || null) !== (r.porcoes || null) || (c.peso_g || null) !== (r.peso_g || null)) return;
       var t = x.total || {}, velho = c.total ? Object.assign({}, c.total) : null, velhoP = c.porcoes || 1;
@@ -9306,9 +9536,6 @@ window.MOVES = (function () {
       Store.set('receitas', id, c);
       // Refeições desta preparação (desde o dia em que ela foi feita) passam a usar os valores novos.
       if (velho && velho.kcal > 0 && c.preparado) recAtualizaRefeicoes(id, c, velho, velhoP);
-    }).catch(function (e) {
-      recMsg[id] = e && e.message === 'indisponivel' ? ('O cálculo automático não está disponível aqui.' + window.semChave()) : 'Não consegui calcular agora. Toque em Recalcular.';
-    }).then(function () { delete recBusy[id]; renderRec(); renderRecPick(); });
   }
   var REC_TAGS = [['cafe', 'Café da manhã'], ['almoco', 'Almoço e jantar'], ['lanche', 'Lanche'], ['sobremesa', 'Doce'], ['marmita', 'Marmita'], ['rapida', 'Rápida']];
   var recBusca = '', recFiltro = '', recOrdem = 'uso', recAberta = null, recPorc = {};
@@ -9403,7 +9630,7 @@ window.MOVES = (function () {
     setTimeout(function () { renderRecPick(); var f = $('food-form'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); salvoOk('Escolha o tipo da refeição e salve'); }, 200);
   }
   /* Ingredientes em lista: um por linha, com quantidade e nome; tirar, trocar e somar sem reescrever o texto. */
-  var REC_UN = /^\s*((?:\d+(?:[.,]\d+)?|\d+\s*\/\s*\d+|meia|meio|uma?|duas?|tr[eê]s)\s*(?:kg|g|gr|gramas?|ml|l|litros?|un|unidades?|colher(?:es)?(?:\s+de\s+(?:sopa|ch[aá]|sobremesa))?|x[ií]caras?|fatias?|latas?|scoops?|pitadas?|dentes?|ma[cç]os?|copos?|potes?|pacotes?|envelopes?|fil[eé]s?|peda[cç]os?)?\.?)\s*(?:de\s+)?(.*)$/i;
+  var REC_UN = /^\s*((?:\d+(?:[.,]\d+)?|\d+\s*\/\s*\d+|meia|meio|uma?|duas?|tr[eê]s)\s*(?:kg|g|gr|gramas?|ml|l|litros?|un|unidades?|colher(?:es)?(?:\s+de\s+(?:sopa|ch[aá]|sobremesa))?|x[ií]caras?|fatias?|latas?|scoops?|pitadas?|dentes?|ma[cç]os?|copos?|potes?|pacotes?|envelopes?|fil[eé]s?|peda[cç]os?)?(?![a-zà-ú])\.?)\s*(?:de\s+)?(.*)$/i;
   function recLinhas(txt) {
     var t = String(txt || '').trim(); if (!t) return [];
     var ls = t.indexOf('\n') >= 0 ? t.split(/\n+/) : t.split(/,(?!\d)(?![^()]*\))|;/);
@@ -9693,6 +9920,10 @@ window.MOVES = (function () {
           h('small', { text: [v.tempo_min ? v.tempo_min + ' min' : '', r.u.n ? 'usada ' + r.u.n + (r.u.n === 1 ? ' vez' : ' vezes') + (r.u.ult ? ', última em ' + br(r.u.ult).slice(0, 5) : '') : 'ainda não usada', t && r.p1.kcal && r.p1.proteina_g * 4 / r.p1.kcal >= .3 ? 'proteína alta' : ''].filter(Boolean).join(' · ') })));
       topo.addEventListener('click', function () { recAberta = aberta ? null : r.id; renderRec(); });
       it.appendChild(h('div', { class: 'rec-head' }, topo, fav));
+      if (aberta && (v.pend || []).length) {
+        if (t) it.appendChild(h('p', { class: 'tip', text: 'Os valores abaixo são do cálculo anterior, até você escolher o que falta.' }));
+        it.appendChild(pendBox(r.id, v.pend, function (txt, x) { var c = Store.get('receitas', r.id); if (!c) return; c.resolv = Object.assign({}, c.resolv || {}); c.resolv[txt] = x; Store.set('receitas', r.id, c); calcRec(r.id); }));
+      }
       if (aberta) { if (t) recDetalhe(r, it); else { var rc0 = h('button', { type: 'button', class: 'howbtn', id: 'rec-calc-' + r.id, text: 'Calcular' }); rc0.addEventListener('click', function () { calcRec(r.id); }); it.appendChild(rc0); } }
       box.appendChild(it);
     });
@@ -9730,7 +9961,7 @@ window.MOVES = (function () {
       var fs = foodTipo ? mealFrequentes(foodTipo) : [];
       if (!fs.length) { box.hidden = true; return; }
       box.hidden = false;
-      box.appendChild(h('p', { class: 'tip', text: 'Frequentes: toque para preencher. Salvar usa os mesmos valores, sem gastar IA.' }));
+      box.appendChild(h('p', { class: 'tip', text: 'Frequentes: toque para preencher. Salvar usa os mesmos valores.' }));
       var w = h('div', { class: 'freq-list' });
       fs.forEach(function (x, i) {
         var t = x.v.relato.length > 60 ? x.v.relato.slice(0, 57) + '...' : x.v.relato;
@@ -9849,10 +10080,10 @@ window.MOVES = (function () {
       el.hidden = false; semQtdOk = false;
       var est = foodFile || foodLendo || aliEstima(v);
       el.appendChild(h('b', { text: 'Antes de calcular' }));
-      if (est) el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: foodFile || foodLendo ? '📷 Sem quantidade, a IA estima pela foto.' : '≈ Sem balança: a IA estima as porções.' })));
+      if (est) el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: foodFile || foodLendo ? window.IA_LIGADA ? '📷 Sem quantidade, a IA estima pela foto.' : '📷 A foto fica só como registro; o cálculo sai do texto.' : window.IA_LIGADA ? '≈ Sem balança: a IA estima as porções.' : '≈ Sem balança: o app sugere um peso médio e você confirma.' })));
       cal.trechos.forEach(function (t, i) {
         var k = cal.itens[i], ex = preExclui[t.nome];
-        if (!t.g && !t.n && !t.amb && (!k || ex) && est) { el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: 'A IA vai estimar: ' + t.txt }))); return; }
+        if (!t.g && !t.n && !t.amb && (!k || ex) && est) { el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: (window.IA_LIGADA ? 'A IA vai estimar: ' : 'Você escolhe ao salvar: ') + t.txt }))); return; }
         if (!t.g && !t.n && !t.amb && (!k || ex)) { el.appendChild(h('div', { class: 'fp-it falta' }, h('span', { text: '⚠ Falta a quantidade: ' + t.txt }))); return; }
         if (k && !ex) {
           var b = h('button', { type: 'button', class: 'link', text: 'Não é este' });
@@ -9860,7 +10091,7 @@ window.MOVES = (function () {
           el.appendChild(h('div', { class: 'fp-it' }, h('span', { text: '✓ ' + k.nome + ' · ' + k.quantidade + ' · ' + nInt(k.kcal) + ' kcal' }), b));
           return;
         }
-        var row = h('div', { class: 'fp-it ia' }, h('span', { text: (ex ? 'A IA vai recalcular: ' : 'A IA vai calcular: ') + t.txt }));
+        var row = h('div', { class: 'fp-it ia' }, h('span', { text: (!window.IA_LIGADA ? 'Você escolhe ao salvar: ' : ex ? 'A IA vai recalcular: ' : 'A IA vai calcular: ') + t.txt }));
         if (ex) { var u = h('button', { type: 'button', class: 'link', text: 'Usar o conhecido' }); u.addEventListener('click', function () { delete preExclui[t.nome]; renderPre(); }); row.appendChild(u); }
         el.appendChild(row);
       });
@@ -9937,7 +10168,7 @@ window.MOVES = (function () {
         var falta = semQtd(aliCalcula(relato));
         if (falta.length) {
           msg.textContent = '';
-          msg.appendChild(document.createTextNode('Falta a quantidade de: ' + falta.map(function (t) { return t.txt.trim(); }).join(', ') + '. Informe em gramas ou unidades (ex.: "frango assado 150g"), tire uma foto do prato ou, sem balança, deixe a IA estimar. '));
+          msg.appendChild(document.createTextNode('Falta a quantidade de: ' + falta.map(function (t) { return t.txt.trim(); }).join(', ') + '. Informe em gramas ou unidades (ex.: "frango assado 150g"), ' + (window.IA_LIGADA ? 'tire uma foto do prato ou, sem balança, deixe a IA estimar. ' : 'ou, sem balança, toque em estimar: o app sugere um peso médio. ')));
           var mesmo = h('button', { type: 'button', class: 'link', id: 'food-mesmo', text: 'Sem balança: estimar' });
           mesmo.addEventListener('click', function () { semQtdOk = true; $('food-form').requestSubmit(); });
           msg.appendChild(mesmo); renderPre();
