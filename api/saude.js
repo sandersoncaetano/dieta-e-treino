@@ -190,6 +190,34 @@ async function recebe(uid, p) {
   return { registros: linhas.length, composicao: dias.length, dias: diasR.length, atividades: ativ };
 }
 
+// Mesmas metas e contas da tela do Peleja (metaDia, protMeta e aguaMeta em public/index.html).
+const REC_PADRAO = [{ id: 'copo', nome: 'Copo de cozinha', ml: 350 }, { id: 'termica', nome: 'Garrafa térmica', ml: 700 }];
+async function resumoWidget(uid) {
+  const dia = diaLocal(new Date().toISOString()), q = 'docs?user_id=eq.' + uid + '&colecao=eq.';
+  const [ref, cfgD, aguaD, pesoD, compD, stD, caD, trD, loD] = await Promise.all([
+    banco(q + 'refeicoes&select=data&data->>data=eq.' + dia), docs(uid, 'perfil', ['config']), docs(uid, 'agua', [dia, '_lembrete', '_recipientes']),
+    banco(q + 'peso&select=data&id=lte.' + dia + '&order=id.desc&limit=1'), banco(q + 'composicao&select=id,data&id=lte.' + dia + '&order=id.desc&limit=15'),
+    banco(q + 'strava&select=id&data->>data=eq.' + dia + '&limit=1'), banco(q + 'cardio&select=id&data->>data=eq.' + dia + '&limit=1'),
+    banco(q + 'treinos&select=id&data->>data=eq.' + dia + '&limit=1'), banco(q + 'lombar&select=id&id=eq.' + dia + '&limit=1')
+  ]);
+  const cfg = cfgD.config || {}, kc = { util: 2000, fds: 2800, ...(cfg.kcal || {}) }, pr = { min: 160, ...(cfg.prot || {}) };
+  const sem = new Date(dia + 'T12:00:00Z').getUTCDay(), soma = (c) => Math.round((ref || []).reduce((a, r) => a + (Number(r.data[c]) || 0), 0));
+  const lim60 = new Date(Date.parse(dia + 'T12:00:00Z') - 60 * 864e5).toISOString().slice(0, 10);
+  const mm = (compD || []).find((c) => c.id >= lim60 && typeof c.data.massa_magra_kg === 'number');
+  const peso = Number(pesoD && pesoD[0] && pesoD[0].data.kg) || Number(cfg.pesoBase) || 80;
+  const ativ = [stD, caD, trD, loD].some((x) => x && x.length);
+  const recs = aguaD._recipientes && Array.isArray(aguaD._recipientes.itens) && aguaD._recipientes.itens.length ? aguaD._recipientes.itens : REC_PADRAO;
+  const ids = (aguaD._lembrete && aguaD._lembrete.botoes) || [], esc = ids.map((i) => recs.find((r) => r.id === i)).filter(Boolean);
+  const botoes = esc.concat(recs.filter((r) => !esc.includes(r))).slice(0, 2).map((r) => ({ nome: r.nome, ml: r.ml }));
+  return {
+    dia, kcal: soma('kcal'), metaKcal: Number(sem === 0 || sem === 6 ? kc.fds : kc.util), prot: soma('proteina_g'),
+    metaProt: Math.max(Number(pr.min), mm ? Math.round(mm.data.massa_magra_kg * 2.3 / 5) * 5 : 0),
+    agua: ((aguaD[dia] && aguaD[dia].registros) || []).reduce((a, x) => a + (Number(x.ml) || 0), 0),
+    metaAgua: Math.max(2500, Math.min(4500, Math.round(35 * peso / 100) * 100)) + (ativ ? 500 : 0),
+    refeicoes: (ref || []).length, parcial: (ref || []).some((r) => r.data.origem === 'parcial'), botoes
+  };
+}
+
 export default rota(async (req, res) => {
   const chave = req.headers['x-api-key'];
   if (req.method === 'POST' && chave) {
@@ -203,6 +231,17 @@ export default rota(async (req, res) => {
       await grava(uid, 'medstack', { atual: { itens: lim(m.itens, 300), horarios: lim(m.horarios, 1000), doses: lim(m.doses, 5000), enviado: m.enviado || null, recebido: new Date().toISOString() } });
       await banco('saude_tokens?user_id=eq.' + uid, { method: 'PATCH', body: JSON.stringify({ ultimo_envio: new Date().toISOString() }), headers: { Prefer: 'return=minimal' } });
       return responde(res, 200, { ok: true, itens: lim(m.itens, 300).length });
+    }
+    // Widget da tela inicial (dentro do MedStack): resumo do dia e registro de água.
+    if (p && p.widget) {
+      if (p.widget.acao === 'agua') {
+        const ml = Math.round(Number(p.widget.ml)), wid = String(p.widget.id || '').slice(0, 40), dia = diaLocal(new Date().toISOString());
+        if (!(ml > 0 && ml <= 2000) || !wid) return responde(res, 400, { erro: 'Quantidade inválida' });
+        const at = (await docs(uid, 'agua', [dia]))[dia] || { data: dia, registros: [] }, regs = Array.isArray(at.registros) ? at.registros : [];
+        // O mesmo toque reenviado não conta duas vezes.
+        if (!regs.some((r) => r.wid === wid)) await grava(uid, 'agua', { [dia]: { ...at, data: dia, registros: regs.concat([{ t: new Date().toISOString(), ml, rec: String(p.widget.rec || 'Widget').slice(0, 60), wid }]) } });
+      }
+      return responde(res, 200, await resumoWidget(uid));
     }
     const resultado = await recebe(uid, p);
     await banco('saude_tokens?user_id=eq.' + uid, { method: 'PATCH', body: JSON.stringify({ ultimo_envio: new Date().toISOString() }), headers: { Prefer: 'return=minimal' } });
