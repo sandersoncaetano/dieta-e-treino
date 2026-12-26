@@ -314,6 +314,10 @@ input[type="date"] { height: 46px; }
 .gym-pend-it { display: flex; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: 8px 0; }
 .gym-pend-it div { display: grid; min-width: 0; }
 .gym-pend-it button { flex: none; }
+.gym-pend-it.mont-it { border-top: 0; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--mat); } .mont-it b { overflow-wrap: anywhere; }
+.mont-tr { margin: 0; } .mont-tr .fi-res { margin-top: 10px; } .mont-ex > span:nth-child(2) { flex: 1; min-width: 0; }
+.mont-ck { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--mat); font-weight: 800; } .mont-ex.on .mont-ck { background: var(--accent); color: var(--on-accent); }
+.mont-nm { flex: 1; min-width: 0; } .mont-pe { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 6px; } .mont-pe .go { width: 100%; } .mont-pe .cfg-aviso { margin: 0; } .mont-pe .cfg-aviso:empty { display: none; }
 .agua h2 { margin: 0; font-size: 1.1rem; }
 .agua-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .agua-topo b { font-size: 1.3rem; color: var(--blue); white-space: nowrap; }
@@ -2535,7 +2539,7 @@ window.MOVES = (function () {
     var ini = addDias(gymDate, -28), cont = {}, ult = {}, all = Store.all('treinos') || {};
     Object.keys(TREINOS).forEach(function (k) { cont[k] = 0; });
     Object.keys(all).forEach(function (k) {
-      var t = all[k]; if (!t || !TREINOS[t.treino] || t.data >= gymDate) return;
+      var t = all[k]; if (!t || t.treino === 'M' || !TREINOS[t.treino] || t.data >= gymDate) return;
       if (t.data >= ini) cont[t.treino]++;
       if (!ult[t.treino] || t.data > ult[t.treino]) ult[t.treino] = t.data;
     });
@@ -2545,7 +2549,10 @@ window.MOVES = (function () {
   function diaSemTreino() { var wd = weekday(gymDate); return wd === 0 || wd === 6; }
   function pickDefault() {
     var found = Object.keys(TREINOS).filter(function (k) { return Store.get('treinos', gymDate + '_' + k); });
+    if (Store.get('treinos', gymDate + '_M')) { sel = 'M'; return; }
     if (found.length) { sel = found[0]; return; }
+    if (montadoDe(gymDate)) { sel = 'M'; return; }
+    if (sel === 'M') sel = Object.keys(TREINOS)[0];
     // Treino do dia pela agenda da semana (ficha ou semana reorganizada).
     var td = treinoDoDia(gymDate); if (td) { sel = td; return; }
     // Sábado ou domingo: já abre no treino que faltou na semana, se houver.
@@ -2555,9 +2562,154 @@ window.MOVES = (function () {
       else sel = sugestaoExtra().sug;
     }
   }
+  /* Treino montado: a pessoa escolhe exercícios da ficha (ou da base) para um dia, hoje ou nos próximos.
+     Plano em perfil/montados.dias[data]; ao treinar, vira o registro data_M, com cópia dos exercícios (montado).
+     TREINOS.M não é enumerável: a letra M vale na tela do dia, mas não entra na ficha, na agenda nem nas contagens. */
+  var montAuto = '';
+  function montPlanos() { var m = Store.get('perfil', 'montados'); return (m && m.dias) || {}; }
+  function montadoDe(d) {
+    var s = Store.get('treinos', d + '_M'), p = montPlanos()[d];
+    if (s && s.montado && s.montado.ex) return { name: s.montado.nome, ex: s.montado.ex };
+    return p && p.ex && p.ex.length ? { name: p.nome, ex: p.ex } : null;
+  }
+  Object.defineProperty(TREINOS, 'M', { enumerable: false, configurable: false, get: function () { return montadoDe(gymDate) || undefined; } });
+  function rotTreino(k) { return k === 'M' ? 'Treino montado' : 'Treino ' + k; }
+  function treinoFeitoEm(d) { return Object.keys(TREINOS).concat('M').filter(function (k) { return Store.get('treinos', d + '_' + k); })[0]; }
+  function montDiaTxt(d) {
+    var hj = Store.day(), t = DIAS_SEM[weekday(d)].slice(0, 3).toLowerCase() + ' ' + br(d).slice(0, 5);
+    return d === hj ? 'Hoje (' + t + ')' : d === addDias(hj, 1) ? 'Amanhã (' + t + ')' : t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  function montTopo() {
+    var row = $('gym-tabs'), old = $('mont-box'); if (old) old.remove();
+    var st = $('tr-M'); if (st) st.remove();
+    if (TREINOS.M) {
+      st = h('button', { type: 'button', class: 'letter', id: 'tr-M', text: '★', 'aria-label': 'Treino montado: ' + TREINOS.M.name, on: { click: function () { sel = 'M'; renderGym(); } } });
+      st.dataset.t = 'M'; row.appendChild(st);
+    }
+    var n = row.children.length; row.style.gridTemplateColumns = n === 6 ? 'repeat(6, minmax(0, 1fr))' : '';
+    var box = h('div', { id: 'mont-box' }), hj = Store.day(), ds = montPlanos();
+    Object.keys(ds).filter(function (d) { return d >= hj && ds[d].ex && ds[d].ex.length; }).sort().forEach(function (d) {
+      var t = montadoDe(d), ss = Store.get('treinos', d + '_M');
+      if (ss && ss.status === 'concluido') return;
+      var ed = h('button', { type: 'button', class: 'howbtn', id: 'mont-ed-' + d, text: 'Ver ou mudar' }); ed.addEventListener('click', function () { abreMontar(d); });
+      box.appendChild(h('div', { class: 'gym-pend-it mont-it' }, h('div', {}, h('b', { text: '★ ' + montDiaTxt(d) }), h('span', { class: 'tip', text: t.name + ' · ' + t.ex.length + (t.ex.length === 1 ? ' exercício' : ' exercícios') + ' · cerca de ' + duracaoTreino(t) + ' min' })), ed));
+    });
+    var nb = h('button', { type: 'button', class: 'howbtn fi-edita', id: 'mont-novo', text: '★ Montar um treino' });
+    nb.addEventListener('click', function () { abreMontar(); });
+    box.appendChild(nb); row.insertAdjacentElement('afterend', box);
+  }
+  function abreMontar(dIni) {
+    if (document.querySelector('.mont-ov')) return;
+    var hj = Store.day(), orig = dIni || null, dia = dIni || (treinoFeitoEm(hj) || new Date().getHours() >= 20 ? addDias(hj, 1) : hj);
+    var base = orig && montadoDe(orig), nome = base && base.name !== 'Treino montado' ? base.name : '', ex = base ? JSON.parse(JSON.stringify(base.ex)) : [];
+    var sess = orig ? Store.get('treinos', orig + '_M') : null, mudou = false, abertos = {};
+    function feitas(id) { var it = sess && sess.itens && sess.itens[id]; return it ? (it.series || 0) : 0; }
+    var ov = h('div', { class: 'cfg-ov mont-ov', role: 'dialog', 'aria-label': 'Montar treino' }), box = h('div', { class: 'cfg-box' });
+    ov.appendChild(box); document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+    function fecha() { ov.remove(); document.body.style.overflow = ''; }
+    function aviso(t) { var p = box.querySelector('.cfg-aviso'); if (p) p.textContent = t; }
+    function tem(id) { return ex.some(function (e) { return e.id === id; }); }
+    function poe(e, de) { var c = JSON.parse(JSON.stringify(e)); if (de) c.de = de; ex.push(c); mudou = true; desenha(); }
+    function tira(id) {
+      if (feitas(id)) { aviso('Esse exercício já tem série feita; não dá para tirar.'); return; }
+      ex = ex.filter(function (e) { return e.id !== id; }); mudou = true; desenha();
+    }
+    function ultimo(id) {
+      var c = Store.get('cargas', id); if (!c || !c.data) return '';
+      return c.data > hj ? '' : ' · feito ' + (c.data === hj ? 'hoje' : c.data === addDias(hj, -1) ? 'ontem' : DIAS_SEM[weekday(c.data)].slice(0, 3).toLowerCase() + ' ' + br(c.data).slice(0, 5));
+    }
+    function desenha() {
+      var y = ov.scrollTop; box.textContent = '';
+      var x = h('button', { type: 'button', class: 'cfg-x', 'aria-label': 'Fechar', text: '✕' });
+      x.addEventListener('click', function () { if (mudou && !x.dataset.sure) { x.dataset.sure = '1'; aviso('Há mudanças não salvas. Toque no ✕ de novo para sair sem salvar.'); return; } fecha(); });
+      box.appendChild(h('div', { class: 'cfg-top' }, h('h1', { text: 'Montar treino' }), x));
+      var sd = h('select', { id: 'mont-dia' });
+      for (var i = 0; i <= 7; i++) { var d = addDias(hj, i), op = h('option', { value: d, text: montDiaTxt(d) }); if (d === dia) op.selected = true; sd.appendChild(op); }
+      if (sess) sd.disabled = true;
+      sd.addEventListener('change', function () { dia = sd.value; mudou = true; desenha(); });
+      var nm = h('input', { type: 'text', id: 'mont-nome', maxlength: '60', placeholder: 'Opcional' }); nm.value = nome;
+      nm.addEventListener('input', function () { nome = nm.value; mudou = true; });
+      box.appendChild(h('div', { class: 'cfg-2' }, h('div', { class: 'cfg-campo' }, h('label', { for: 'mont-dia', text: 'Para quando' }), sd), h('div', { class: 'cfg-campo' }, h('label', { for: 'mont-nome', text: 'Nome' }), nm)));
+      var s1 = h('section', { class: 'cfg-sec' }, h('h2', { text: '1. Escolha os exercícios' }), h('p', { class: 'tip', text: 'Abra um treino da ficha e toque no que quiser fazer. A ficha não muda.' }));
+      Object.keys(TREINOS).forEach(function (k) {
+        var t = TREINOS[k], n = t.ex.filter(function (e) { return tem(e.id); }).length;
+        var dt = h('details', { class: 'gym-pend mont-tr', id: 'mont-tr-' + k }, h('summary', { text: k + ' · ' + t.name + (n ? ' (' + n + ')' : '') })), cheio = false;
+        function enche() {
+          if (cheio) return; cheio = true;
+          var r = h('div', { class: 'fi-res' });
+          t.ex.forEach(function (e) {
+            var on = tem(e.id), c = loadOf(e);
+            var b = h('button', { type: 'button', class: 'fi-item mont-ex' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-id': e.id }, miniEx(e.id, e.img, e.name),
+              h('span', {}, h('b', { text: e.name }), h('small', { text: e.sets + ' x ' + e.reps + (c.kg ? ' · ' + String(c.kg).replace('.', ',') + ' kg' : '') + ultimo(e.id) })), h('span', { class: 'mont-ck', 'aria-hidden': 'true', text: on ? '✓' : '+' }));
+            b.addEventListener('click', function () { if (on) tira(e.id); else poe(e, k); });
+            r.appendChild(b);
+          });
+          dt.appendChild(r);
+        }
+        if (abertos[k]) { dt.open = true; enche(); }
+        dt.addEventListener('toggle', function () { abertos[k] = dt.open; if (dt.open) enche(); });
+        s1.appendChild(dt);
+      });
+      var bq = h('button', { type: 'button', class: 'howbtn', id: 'mont-busca', text: 'Buscar outro exercício' });
+      bq.addEventListener('click', function () { buscaExHoje({ titulo: 'Adicionar exercício', tem: tem, poe: function (e) { poe(e); }, acao: '+ Adicionar ao treino', ja: 'Já está neste treino' }); });
+      s1.appendChild(bq); box.appendChild(s1);
+      var s2 = h('section', { class: 'cfg-sec', id: 'mont-lista' }, h('h2', { text: '2. Ordem, séries e repetições' }));
+      if (!ex.length) s2.appendChild(h('p', { class: 'tip', text: 'Os exercícios escolhidos aparecem aqui.' }));
+      ex.forEach(function (e, i) {
+        function mv(q) { var j = i + q; if (j < 0 || j >= ex.length) return; ex[i] = ex[j]; ex[j] = e; mudou = true; desenha(); }
+        function ico(t, r, f) { var b = h('button', { type: 'button', class: 'fi-ico', 'aria-label': r + ' ' + e.name, text: t }); b.addEventListener('click', f); return b; }
+        var se = h('input', { type: 'number', id: 'mont-s-' + i, inputmode: 'numeric', min: '1', max: '10', step: '1' }); se.value = e.sets;
+        se.addEventListener('input', function () { e.sets = Number(se.value) || null; mudou = true; });
+        var rp = h('input', { type: 'text', id: 'mont-r-' + i, maxlength: '20' }); rp.value = e.reps || '';
+        rp.addEventListener('input', function () { e.reps = rp.value; mudou = true; });
+        s2.appendChild(h('div', { class: 'fi-ex' }, h('div', { class: 'fi-cab' }, h('b', { class: 'mont-nm', text: (i + 1) + '. ' + e.name }), ico('↑', 'Subir', function () { mv(-1); }), ico('↓', 'Descer', function () { mv(1); }), ico('✕', 'Tirar', function () { tira(e.id); })),
+          h('div', { class: 'cfg-2' }, h('div', { class: 'cfg-campo' }, h('label', { for: 'mont-s-' + i, text: 'Séries' }), se), h('div', { class: 'cfg-campo' }, h('label', { for: 'mont-r-' + i, text: 'Repetições' }), rp))));
+      });
+      box.appendChild(s2);
+      if (orig && !sess) {
+        var rm = h('button', { type: 'button', class: 'link del', id: 'mont-del', text: 'Apagar este treino montado' });
+        rm.addEventListener('click', function () {
+          if (!rm.dataset.sure) { rm.dataset.sure = '1'; rm.textContent = 'Confirmar: apagar o treino montado'; return; }
+          grava(function (ds) { delete ds[orig]; }); fecha(); depois(); salvoOk('Treino montado apagado');
+        });
+        box.appendChild(rm);
+      }
+      var ok = h('button', { type: 'button', class: 'go', id: 'mont-salvar', text: ex.length ? 'Salvar · ' + ex.length + (ex.length === 1 ? ' exercício' : ' exercícios') + ' · ~' + duracaoTreino({ ex: ex }) + ' min' : 'Salvar treino' });
+      ok.addEventListener('click', function () { salvar(ok); });
+      box.appendChild(h('div', { class: 'mont-pe' }, h('p', { class: 'cfg-aviso', role: 'status' }), ok));
+      ov.scrollTop = y;
+    }
+    function grava(f) {
+      var ds = Object.assign({}, montPlanos()); f(ds);
+      Object.keys(ds).forEach(function (d) { if (d < addDias(hj, -7)) delete ds[d]; });
+      Store.set('perfil', 'montados', { dias: ds, atualizado: new Date().toISOString() });
+    }
+    function depois() { if (!TREINOS[sel]) { sel = Object.keys(TREINOS)[0]; pickDefault(); } renderGym(); var e = $('hoje'); if (e && gymDate === hj) e.textContent = diaTxt(gymDate); }
+    function salvar(ok) {
+      if (!ex.length) { aviso('Escolha pelo menos um exercício.'); return; }
+      if (dia !== orig && montadoDe(dia)) {
+        if (Store.get('treinos', dia + '_M')) { aviso('O treino montado desse dia já foi iniciado. Escolha outro dia.'); return; }
+        if (ok.dataset.sure !== dia) { ok.dataset.sure = dia; aviso('Já existe um treino montado para esse dia. Toque em Salvar de novo para trocar.'); return; }
+      }
+      ex.forEach(function (e) { e.sets = Math.min(10, Math.max(1, Math.round(e.sets || 3))); e.reps = String(e.reps || '').trim() || String(e.r || 12); e.r = repsAlvo(e.reps); });
+      var n = nome.trim() || 'Treino montado';
+      grava(function (ds) { if (orig && orig !== dia) delete ds[orig]; ds[dia] = { nome: n, ex: ex, criado: new Date().toISOString() }; });
+      var s = Store.get('treinos', dia + '_M');
+      if (s) {
+        s.nome = n; s.montado = { nome: n, ex: ex };
+        ex.forEach(function (e) { var it = s.itens && s.itens[e.id]; if (it) it.planejadas = Math.max(e.sets, (it.series || 0) + (it.puladas || 0)); });
+        s.atualizado = new Date().toISOString(); Store.set('treinos', dia + '_M', s);
+      }
+      fecha(); depois(); salvoOk('Treino salvo para ' + montDiaTxt(dia).split(' (')[0].toLowerCase());
+    }
+    desenha();
+  }
   function sid() { return gymDate + '_' + sel; }
   function session() {
-    return Store.get('treinos', sid()) || { data: gymDate, treino: sel, nome: TREINOS[sel].name, status: 'aberto', itens: {} };
+    var g = Store.get('treinos', sid()); if (g) return g;
+    var n = { data: gymDate, treino: sel, nome: TREINOS[sel].name, status: 'aberto', itens: {} };
+    if (sel === 'M') n.montado = { nome: TREINOS.M.name, ex: JSON.parse(JSON.stringify(TREINOS.M.ex)) };
+    return n;
   }
   function loadOf(ex) {
     var c = Store.get('cargas', ex.id);
@@ -2584,8 +2736,9 @@ window.MOVES = (function () {
     Object.keys(all).forEach(function (k) {
       var t = all[k]; if (!t || !t.data || t.data < seg || t.data > addDias(seg, 6) || t.data === gymDate) return;
       Object.keys(t.itens || {}).forEach(function (id) { feitas[id] = (feitas[id] || 0) + (t.itens[id].series || 0); });
-      if (t.data > gymDate || !TREINOS[t.treino]) return;
-      TREINOS[t.treino].ex.forEach(function (e) {
+      var ft = t.treino === 'M' ? t.montado : TREINOS[t.treino];
+      if (t.data > gymDate || !ft) return;
+      ft.ex.forEach(function (e) {
         var it = (t.itens || {})[e.id];
         if (!plano[e.id]) { plano[e.id] = plan(e, it); origem[e.id] = { letra: t.treino, data: t.data }; }
       });
@@ -3003,22 +3156,25 @@ window.MOVES = (function () {
   }
 
   // Exercício avulso: entra só na sessão de hoje (em extras), sem mexer na ficha.
-  function buscaExHoje() {
-    var bx = h('div', { class: 'cfg-ov fi-busca', role: 'dialog', 'aria-label': 'Adicionar exercício só hoje' }), bb = h('div', { class: 'cfg-box' });
+  // opt (treino montado): { titulo, tem(id), poe(ex), acao, ja }.
+  function buscaExHoje(opt) {
+    opt = opt && opt.poe ? opt : null;
+    var bx = h('div', { class: 'cfg-ov fi-busca', role: 'dialog', 'aria-label': opt ? opt.titulo : 'Adicionar exercício só hoje' }), bb = h('div', { class: 'cfg-box' });
     bx.appendChild(bb); document.body.appendChild(bx);
     var q = h('input', { type: 'search', id: 'gx-q', placeholder: 'Ex.: supino, remada, glúteo', autocomplete: 'off' });
     var x = h('button', { type: 'button', class: 'cfg-x', 'aria-label': 'Voltar', text: '✕' }); x.addEventListener('click', function () { bx.remove(); });
     var res = h('div', { class: 'fi-res' }), st = h('p', { class: 'tip', text: 'Carregando a base de exercícios…' });
-    bb.appendChild(h('div', { class: 'cfg-top' }, h('h1', { text: 'Exercício só hoje' }), x));
+    bb.appendChild(h('div', { class: 'cfg-top' }, h('h1', { text: opt ? opt.titulo : 'Exercício só hoje' }), x));
     bb.appendChild(q); bb.appendChild(st); bb.appendChild(res);
     var APP = exDoApp(), lista = APP.slice();
-    var noDia = function (id) { return exDoDia().some(function (z) { return z.id === id; }); };
+    var noDia = opt ? opt.tem : function (id) { return exDoDia().some(function (z) { return z.id === id; }); };
     function poe(it) {
       var e = it.app ? { id: it.id, name: it.n } : it.cat ? { id: it.id, name: it.n, cat: it.id, img: it.img } : { id: it.id, name: it.n, proprio: true };
       e.sets = 3; e.reps = '10 a 12'; e.r = 12; e.kg = null;
       if (it.unit) e.unit = it.unit; if (it.step) e.step = it.step;
       if (!it.app && it.eq === 'halteres') { e.unit = 'por halter'; e.step = 2; }
-      if (noDia(e.id)) { st.textContent = 'Esse exercício já está no treino de hoje.'; return; }
+      if (noDia(e.id)) { st.textContent = opt ? opt.ja + '.' : 'Esse exercício já está no treino de hoje.'; return; }
+      if (opt) { bx.remove(); opt.poe(e); return; }
       var c2 = session(); c2.extras = (c2.extras || []).concat([{ id: e.id, ex: e }]); commit(c2);
       bx.remove(); renderGym();
       var el = document.querySelector('.lift[data-ex="' + e.id + '"]'); if (el) el.scrollIntoView({ block: 'center' });
@@ -3032,8 +3188,8 @@ window.MOVES = (function () {
       achou.slice(0, 40).forEach(function (y) {
         var ja = noDia(y.id);
         var b = h('button', { type: 'button', class: 'fi-item' + (ja ? ' ja' : '') }, miniEx(y.id, y.img, y.n),
-          h('span', {}, h('b', { text: y.n }), h('small', { text: ja ? '✓ Já está no treino de hoje' : y.app ? 'Com animação do app' : [(y.g || []).join(', '), y.eq].filter(Boolean).join(' · ') })));
-        b.addEventListener('click', function () { verEx(y, ja ? null : ['+ Fazer hoje', function () { poe(y); }]); });
+          h('span', {}, h('b', { text: y.n }), h('small', { text: ja ? '✓ ' + (opt ? opt.ja : 'Já está no treino de hoje') : y.app ? 'Com animação do app' : [(y.g || []).join(', '), y.eq].filter(Boolean).join(' · ') })));
+        b.addEventListener('click', function () { verEx(y, ja ? null : [opt ? opt.acao : '+ Fazer hoje', function () { poe(y); }]); });
         res.appendChild(b);
       });
       if (q.value.trim().length >= 3) {
@@ -3048,15 +3204,20 @@ window.MOVES = (function () {
       .catch(function () { st.textContent = 'Sem conexão para carregar a base. Dá para usar os exercícios do app ou digitar o nome.'; });
   }
   function renderGym() {
+    // Treino montado para o dia: abre nele uma vez, se nenhum outro treino do dia começou.
+    var mp = montadoDe(gymDate) ? gymDate + '|' + ((montPlanos()[gymDate] || {}).criado || '') : '';
+    if (mp && mp !== montAuto) { montAuto = mp; var jf = treinoFeitoEm(gymDate); if (!jf || jf === 'M') sel = 'M'; }
+    if (!TREINOS[sel]) { sel = Object.keys(TREINOS)[0]; pickDefault(); }
+    montTopo();
     var box = $('gym'); box.textContent = '';
     var tr = TREINOS[sel], s = session();
-    box.appendChild(h('div', { class: 'gym-head' }, h('h2', { text: 'Treino ' + sel + ': ' + tr.name }), h('span', { id: 'gym-count', class: 'dose' })));
+    box.appendChild(h('div', { class: 'gym-head' }, h('h2', { text: sel === 'M' ? (tr.name === 'Treino montado' ? tr.name : 'Treino montado: ' + tr.name) : 'Treino ' + sel + ': ' + tr.name }), h('span', { id: 'gym-count', class: 'dose' })));
     if (gymDate === today) box.appendChild(sessionBar('gym', { get: session, set: commit, after: renderGym }));
     function irBtn(id) {
       return h('button', { type: 'button', class: 'howbtn ir-atual', id: id, text: '▶ Ir para o exercício atual', on: { click: irAtual } });
     }
     // Fim de semana: oferece os treinos que faltaram na semana.
-    if (diaSemTreino() && !Object.keys(TREINOS).some(function (k) { return k !== sel && Store.get('treinos', gymDate + '_' + k); })) {
+    if (sel !== 'M' && diaSemTreino() && !Object.keys(TREINOS).some(function (k) { return k !== sel && Store.get('treinos', gymDate + '_' + k); })) {
       var falt = treinosFaltando();
       if (falt.length) {
         var fb = h('div', { class: 'verdict ok', id: 'gym-faltou' }, h('b', { text: 'Faltou nesta semana' }),
@@ -3108,7 +3269,7 @@ window.MOVES = (function () {
       pend.forEach(function (e) {
         var add = h('button', { type: 'button', class: 'howbtn', id: 'addx-' + e.id, text: '+ Acrescentar' });
         add.addEventListener('click', function () { var c2 = session(); c2.extras = (c2.extras || []).concat([{ id: e.id, de: e.de }]); commit(c2); renderGym(); var el = document.querySelector('.lift[data-ex="' + e.id + '"]'); if (el) el.scrollIntoView({ block: 'start' }); });
-        pb.appendChild(h('div', { class: 'gym-pend-it' }, h('div', {}, h('b', { text: e.name }), h('span', { class: 'tip', text: 'Treino ' + e.origem.letra + ' de ' + dsem(e.origem.data) + ' · faltaram ' + e.faltam + (e.faltam === 1 ? ' série' : ' séries') })), add));
+        pb.appendChild(h('div', { class: 'gym-pend-it' }, h('div', {}, h('b', { text: e.name }), h('span', { class: 'tip', text: rotTreino(e.origem.letra) + ' de ' + dsem(e.origem.data) + ' · faltaram ' + e.faltam + (e.faltam === 1 ? ' série' : ' séries') })), add));
       });
       if (pend.length > 1) {
         var todos = h('button', { type: 'button', class: 'link', id: 'addx-todos', text: 'Acrescentar todos' });
@@ -3233,14 +3394,14 @@ window.MOVES = (function () {
       box.appendChild(h('p', { class: 'tip', text: 'Escolha o treino de cada dia. Se escolher um treino que já está em outro dia, os dois trocam de lugar. A mudança vale só para a semana escolhida; para manter sempre, toque em Usar esta ordem sempre.' }));
       box.appendChild(semB);
       [1, 2, 3, 4, 5, 6, 0].forEach(function (wd, i) {
-        var d = addDias(agSeg, i), feito = Object.keys(TREINOS).filter(function (k) { return Store.get('treinos', d + '_' + k); })[0];
+        var d = addDias(agSeg, i), feito = treinoFeitoEm(d);
         var s = h('select', { id: 'ag-dia-' + wd, 'aria-label': DIAS_SEM[wd] });
         s.appendChild(h('option', { value: '', text: 'Sem musculação' }));
         Object.keys(TREINOS).forEach(function (k) { var o = h('option', { value: k, text: k + ' · ' + TREINOS[k].name }); if (m[wd] === k) o.selected = true; s.appendChild(o); });
         if (feito || d < hoje) s.disabled = true;
         s.addEventListener('change', function () {
           var nm = Object.assign({}, m), v = s.value, ant = nm[wd];
-          if (v) Object.keys(nm).forEach(function (o) { if (o != wd && nm[o] === v) { var od = addDias(agSeg, (Number(o) + 6) % 7); if (od >= hoje && !Object.keys(TREINOS).some(function (k) { return Store.get('treinos', od + '_' + k); })) nm[o] = ant || ''; } });
+          if (v) Object.keys(nm).forEach(function (o) { if (o != wd && nm[o] === v) { var od = addDias(agSeg, (Number(o) + 6) % 7); if (od >= hoje && !treinoFeitoEm(od)) nm[o] = ant || ''; } });
           nm[wd] = v;
           var a = Store.get('perfil', 'agenda') || {}; a.semanas = a.semanas || {};
           Object.keys(a.semanas).forEach(function (k) { if (k < addDias(segH, -28)) delete a.semanas[k]; });
@@ -3249,7 +3410,7 @@ window.MOVES = (function () {
           var hj = $('hoje'); if (hj) hj.textContent = diaTxt(gymDate) + (gymDate === hoje ? '' : ' (' + br(gymDate) + ')');
           desenha();
         });
-        box.appendChild(h('div', { class: 'ag-row' + (d === hoje ? ' hoje' : '') }, h('span', { class: 'ag-dia', text: DIAS_SEM[wd].slice(0, 3) + ' ' + br(d).slice(0, 5) }), s, feito ? h('span', { class: 'tip', text: '✓ ' + feito }) : null));
+        box.appendChild(h('div', { class: 'ag-row' + (d === hoje ? ' hoje' : '') }, h('span', { class: 'ag-dia', text: DIAS_SEM[wd].slice(0, 3) + ' ' + br(d).slice(0, 5) }), s, feito ? h('span', { class: 'tip', text: '✓ ' + (feito === 'M' ? '★' : feito) }) : montadoDe(d) ? h('span', { class: 'tip', text: '★ montado' }) : null));
       });
       if (mudou) {
         var rs = h('button', { type: 'button', class: 'link', text: 'Voltar à ordem da ficha' });
@@ -3442,7 +3603,8 @@ window.MOVES = (function () {
   }
   var DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   function diaTxt(d) {
-    var w = weekday(d);
+    var w = weekday(d), mt = pratica('academia') ? montadoDe(d) : null;
+    if (mt) return DIAS_SEM[w] + ': ' + (mt.name === 'Treino montado' ? 'treino montado' : mt.name);
     var agw = Store.get('perfil', 'agenda'); if (PERFIL.legado && !(agw && agw.semanas && agw.semanas[segDe(d)])) return DIA[w];
     var k = pratica('academia') ? treinoDoDia(d) : null;
     return DIAS_SEM[w] + (k ? ': treino ' + k + ' (' + TREINOS[k].name + ')' : '');
@@ -5134,7 +5296,7 @@ window.MOVES = (function () {
       if (a.data === d) out.push({ t: a.nome || a.tipo, p: (a.min ? a.min + ' min' : '') + (a.kcal ? ' · ' + nInt(a.kcal) + ' kcal' : '') + (a.fc ? ' · FC ' + a.fc + ' bpm' : ''), fonte: 'Strava' });
     });
     if (!out.length) {
-      treinosOk().forEach(function (r) { if (r.v.data === d) out.push({ t: 'Treino ' + r.v.treino + ': ' + r.v.nome, p: (r.v.minutos ? r.v.minutos + ' min' : '') + (r.v.kcal_relogio ? ' · ' + nInt(r.v.kcal_relogio) + ' kcal' : '') }); });
+      treinosOk().forEach(function (r) { if (r.v.data === d) out.push({ t: rotTreino(r.v.treino) + ': ' + r.v.nome, p: (r.v.minutos ? r.v.minutos + ' min' : '') + (r.v.kcal_relogio ? ' · ' + nInt(r.v.kcal_relogio) + ' kcal' : '') }); });
       sorted('cardio').forEach(function (r) { if (r.v.data === d) out.push({ t: (TIPOS.filter(function (x) { return x[0] === r.v.tipo; })[0] || [0, r.v.tipo])[1], p: clock(r.v.segundos || 0) + (r.v.kcal_relogio ? ' · ' + nInt(r.v.kcal_relogio) + ' kcal' : '') }); });
       var l = Store.get('lombar', d);
       if (l && lombarOk().indexOf(d) > -1) out.push({ t: l.curta ? 'Rotina da lombar' : 'Pilates', p: (l.minutos ? l.minutos + ' min' : '') + (l.kcal_relogio ? ' · ' + nInt(l.kcal_relogio) + ' kcal' : '') });
@@ -5500,8 +5662,10 @@ window.MOVES = (function () {
     var pulados = Object.keys(it).filter(function (k) { return !it[k].series && it[k].puladas; }).map(function (k) { return it[k].nome || k; });
     return { key: ks[0], letra: t.treino, nome: t.nome, vol: Math.round(vol), series: ser, planejadas: plan, ex: ex, pulados: pulados };
   }
+  // Treino montado só se compara com outro de exercícios iguais.
+  function idsM(t) { return ((t && t.montado && t.montado.ex) || []).map(function (e) { return e.id; }).sort().join(','); }
   function anaTreinoAnterior(tr) {
-    var ks = Object.keys(Store.all('treinos')).filter(function (k) { var t = Store.get('treinos', k); return t.treino === tr.letra && k < tr.key && Object.keys(t.itens || {}).some(function (x) { return t.itens[x].series > 0; }); }).sort();
+    var ks = Object.keys(Store.all('treinos')).filter(function (k) { var t = Store.get('treinos', k); return t.treino === tr.letra && k < tr.key && (tr.letra !== 'M' || idsM(t) === idsM(Store.get('treinos', tr.key))) && Object.keys(t.itens || {}).some(function (x) { return t.itens[x].series > 0; }); }).sort();
     return ks.length ? anaTreino(ks[ks.length - 1].slice(0, 10)) : null;
   }
   /* Pace ajustado ao relevo (equivalente no plano). Subida custa ~0,3% do pace por metro subido no km;
@@ -5581,8 +5745,8 @@ window.MOVES = (function () {
       if (m.deriva !== undefined) ind('Subida da FC', m.deriva, null, function (v) { return (v > 0 ? '+' : '') + v + ' bpm'; });
     } else if (m.treino) {
       var ta = m.treinoAnt;
-      ind('Volume (kg × reps)', m.treino.vol, ta ? ta.vol : null, function (v) { return nInt(v) + ' kg'; }, true, .02, 'último ' + m.treino.letra);
-      ind('Séries feitas', m.treino.series, ta ? ta.series : null, function (v) { return String(v); }, true, .05, 'último ' + m.treino.letra);
+      ind('Volume (kg × reps)', m.treino.vol, ta ? ta.vol : null, function (v) { return nInt(v) + ' kg'; }, true, .02, 'último ' + (m.treino.letra === 'M' ? 'igual' : m.treino.letra));
+      ind('Séries feitas', m.treino.series, ta ? ta.series : null, function (v) { return String(v); }, true, .05, 'último ' + (m.treino.letra === 'M' ? 'igual' : m.treino.letra));
       if (ta) {
         var sub = 0, des = 0, pa = {}; ta.ex.forEach(function (e) { pa[e.id] = e.kg; });
         m.treino.ex.forEach(function (e) { if (pa[e.id] !== undefined) { if (e.kg > pa[e.id]) sub++; else if (e.kg < pa[e.id]) des++; } });
@@ -5684,7 +5848,7 @@ window.MOVES = (function () {
     else if (m.treino ? !m.treinoAnt : n < 2) ve = 'inicio';
     else if (p === null) ve = 'estavel';
     else ve = p >= .03 ? 'evolucao' : p <= -.03 ? 'queda' : 'estavel';
-    var nomeG = anaGrupoNome(m.grupo).toLowerCase(), L = m.treino ? m.treino.letra : '';
+    var nomeG = anaGrupoNome(m.grupo).toLowerCase(), L = m.treino ? (m.treino.letra === 'M' ? 'montado' : m.treino.letra) : '';
     var T = m.km ? { evolucao: 'Mais eficiente que a média', estavel: 'No mesmo nível das anteriores', queda: 'Mais pesada que a média', inicio: 'Começo da série', atencao: { fc: 'FC acima do combinado', carga: 'Muitas atividades seguidas' }[motivo] }
       : m.treino ? { evolucao: 'Volume subiu no treino ' + L, estavel: 'Treino ' + L + ' estável', queda: 'Volume caiu no treino ' + L, inicio: 'Primeiro treino ' + L + ' para comparar', atencao: { series: 'Faltaram séries', carga: 'Muitas atividades seguidas', dor: 'Treino adaptado por dor' }[motivo] }
       : { evolucao: 'Sessão mais longa', estavel: 'Sessão no mesmo ritmo', queda: 'Sessão mais curta', inicio: 'Começo da série', atencao: 'Muitas atividades seguidas' };
@@ -10808,6 +10972,13 @@ window.MOVES = (function () {
   })();
   var firstData = true, lastImgs = '', retomou = false, assistenteVisto = false;
   var stravaAuto = false;
+  // O app ficou aberto de um dia para o outro: ao voltar, recarrega para abrir no dia certo.
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || Store.day() === today || Store.busy()) return;
+    if (document.querySelector('.cfg-ov')) return;
+    var ab = Object.keys(Store.all('treinos')).some(function (k) { var t = Store.get('treinos', k); return t && t.data === today && t.inicio && !t.fim; });
+    if (!ab) location.reload();
+  });
   Store.watch(function () {
     aplicaPerfil();
     // Primeiro acesso: perfil novo, sem configuração e sem nenhum registro ainda.
