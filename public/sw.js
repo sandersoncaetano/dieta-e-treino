@@ -1,7 +1,7 @@
 // Service worker: guarda a página e os arquivos estáticos para abrir rápido e com sinal fraco.
 // Dados e IA sempre vão para a rede.
-const CACHE = 'peleja-v100';
-const BASE = ['/', '/index.html', '/plataforma.js', '/manifest.webmanifest', '/icons/app-192.png', '/icons/app-512.png'];
+const CACHE = 'peleja-v101';
+const BASE = ['/', '/index.html', '/plataforma.js', '/manifest.webmanifest', '/icons/app-192.png', '/icons/app-512.png', '/icons/badge-96.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE)).then(() => self.skipWaiting()));
@@ -44,7 +44,7 @@ self.addEventListener('push', (e) => {
   if (d.tipo === 'agua') {
     const recs = ((d.dados && d.dados.recs) || []).slice(0, 2);
     e.waitUntil(self.registration.getNotifications({ tag: 'agua' }).then((ns) => { ns.forEach((n) => n.close()); }).then(() => self.registration.showNotification(d.titulo || 'Hora de beber água', {
-      body: d.corpo || '', tag: 'agua', renotify: true, icon: '/icons/app-192.png', badge: '/icons/app-192.png', timestamp: Date.now(),
+      body: d.corpo || '', tag: 'agua', renotify: true, icon: '/icons/app-192.png', badge: '/icons/badge-96.png', timestamp: Date.now(),
       data: { id: d.id, recs },
       actions: recs.map((r, i) => ({ action: 'agua' + i, title: '+ ' + r.nome + ' (' + r.ml + ' ml)' }))
     })).then(() => fetch('/api/push-enviar?ack=' + d.id + '&r=notificacao').catch(() => {})));
@@ -54,7 +54,7 @@ self.addEventListener('push', (e) => {
   if (d.tipo === 'lembrete') {
     const tag = 'lemb-' + ((d.dados && d.dados.chave) || 'x');
     e.waitUntil(self.registration.showNotification(d.titulo || 'Lembrete', {
-      body: d.corpo || '', tag, renotify: true, icon: '/icons/app-192.png', badge: '/icons/app-192.png', timestamp: Date.now(),
+      body: d.corpo || '', tag, renotify: true, icon: '/icons/app-192.png', badge: '/icons/badge-96.png', timestamp: Date.now(),
       data: { id: d.id, url: (d.dados && d.dados.url) || '/' }
     }).then(() => fetch('/api/push-enviar?ack=' + d.id + '&r=notificacao').catch(() => {})));
     return;
@@ -76,7 +76,7 @@ self.addEventListener('push', (e) => {
           silent: false,
           vibrate: [900, 150, 900, 150, 900],
           icon: '/icons/app-192.png',
-          badge: '/icons/app-192.png',
+          badge: '/icons/badge-96.png',
           timestamp: Date.now()
         }).then(() => ack('notificacao'), () => ack('erro'));
       });
@@ -90,7 +90,7 @@ self.addEventListener('notificationclick', (e) => {
     const r = (nd.recs || [])[Number(e.action.slice(4))];
     if (r) {
       e.waitUntil(fetch('/api/push-enviar?agua=' + nd.id + '&ml=' + r.ml + '&nome=' + encodeURIComponent(r.nome)).then((x) => x.json()).then((j) => {
-        if (j && j.ok) return self.registration.showNotification('💧 +' + r.ml + ' ml registrados', { body: 'Hoje: ' + (j.total / 1000).toFixed(1).replace('.', ',') + ' L', tag: 'agua-ok', silent: true, icon: '/icons/app-192.png', badge: '/icons/app-192.png' })
+        if (j && j.ok) return self.registration.showNotification('💧 +' + r.ml + ' ml registrados', { body: 'Hoje: ' + (j.total / 1000).toFixed(1).replace('.', ',') + ' L', tag: 'agua-ok', silent: true, icon: '/icons/app-192.png', badge: '/icons/badge-96.png' })
           .then(() => new Promise((ok) => setTimeout(ok, 4000))).then(() => self.registration.getNotifications({ tag: 'agua-ok' })).then((ns) => ns.forEach((n) => n.close()));
       }).catch(() => {}));
       return;
