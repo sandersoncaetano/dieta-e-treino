@@ -536,9 +536,11 @@ button:disabled { opacity: .55; }
 .session-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--muted); }
 .session-time { font: 800 2rem var(--display); color: var(--fg); font-variant-numeric: tabular-nums; }
 .rest { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--fig); color: var(--surface); padding-block: 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
-.rest .col { display: flex; align-items: center; gap: 12px; }
-.rest b { flex: 1; font: 800 1.9rem var(--display); font-variant-numeric: tabular-nums; }
-.rest button { height: 44px; padding: 0 12px; border-radius: 8px; border: 2px solid var(--surface); background: transparent; color: var(--surface); font-weight: 700; }
+.rest .col { display: flex; align-items: center; gap: 8px; }
+.rest-t { flex: 1; min-width: 0; display: grid; line-height: 1.1; } .rest-t span { font-size: .85rem; }
+.rest b { font: 800 1.9rem var(--display); font-variant-numeric: tabular-nums; }
+.rest button { flex: none; min-height: 44px; min-width: 52px; padding: 0 10px; white-space: nowrap; border-radius: 8px; border: 2px solid var(--surface); background: transparent; color: var(--surface); font-weight: 700; }
+.rest button:disabled { opacity: .4; }
 .lomb-media { display: grid; gap: 10px; }
 .lomb-media .stage { border-radius: 10px; overflow: hidden; }
 .finish, .panel { background: var(--surface); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
@@ -1109,8 +1111,9 @@ h3.dobra-h { margin-bottom: 6px; padding: 6px 0; } .dobra-fechado { padding-bott
 </div></main>
 
 <div class="rest gut" id="rest" role="status" hidden><div class="col">
-  <span>Descanso</span><b id="rest-time">1:30</b>
-  <button type="button" id="rest-add">+15 s</button>
+  <div class="rest-t"><span>Descanso</span><b id="rest-time">1:30</b></div>
+  <button type="button" id="rest-sub" aria-label="Tirar 15 segundos do descanso">−15</button>
+  <button type="button" id="rest-add" aria-label="Somar 15 segundos ao descanso">+15</button>
   <button type="button" id="rest-skip">Encerrar</button>
 </div></div>
 
@@ -2233,8 +2236,12 @@ window.MOVES = (function () {
       if (left > 2) window.Fig.prep();
       if (left <= 0) { var atrasado = Date.now() - end > 4000; if (!atrasado || document.visibilityState === 'visible') window.Fig.alert(); hide(); return; }
       $('rest-time').textContent = clock(left);
+      $('rest-sub').disabled = left <= 15;
     }
-    $('rest-add').addEventListener('click', function () { end += 15000; guarda(); tick(); agenda(); });
+    function muda(ms) { end += ms; guarda(); tick(); agenda(); }
+    $('rest-add').addEventListener('click', function () { muda(15000); });
+    // Só tira se sobrar tempo: com 15 s ou menos, o botão fica apagado (para acabar já, Encerrar).
+    $('rest-sub').addEventListener('click', function () { if (end - Date.now() > 15000) muda(-15000); });
     // Se o app foi fechado no meio do descanso, retoma a contagem de onde parou.
     try {
       var salvo = Number(localStorage.getItem('dt-descanso') || 0);
