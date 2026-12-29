@@ -7420,7 +7420,7 @@ window.MOVES = (function () {
   }
   function aliToks(nome) {
     var n = aliNorm(nome).replace(/[^a-z0-9 ]+/g, ' ').replace(/\bsem (\w+)/g, function (m, x) { return 'sem' + aliSing(x); });
-    n = n.replace(/\b(mozarela|mozzarela|mozzarella|mucarela|muzarela|mussarella)\b/g, 'mussarela').replace(/\bqueijo (?=(tipo )?(mussarela|parmesao|requeijao)\b)/g, '').replace(/\bcontrafile\b/g, 'contra file').replace(/\bcho+pps?\b/g, 'cerveja').replace(/\bcostelinha\b/g, 'costela').replace(/\b(suino|suina)\b/g, 'porco');
+    n = n.replace(/\b(mozarela|mozzarela|mozzarella|mucarela|muzarela|mussarella)\b/g, 'mussarela').replace(/\bqueijo (?=(tipo )?(mussarela|parmesao|requeijao)\b)/g, '').replace(/\bcontrafile\b/g, 'contra file').replace(/\bcho+pps?\b/g, 'cerveja').replace(/\bcostelinha\b/g, 'costela').replace(/\b(penne|parafuso|fusilli|talharim|rigatoni)\b/g, 'macarrao').replace(/\bmacarrao (de )?(?=(macarrao|espaguete)\b)/g, '').replace(/\b(passata|extrato)( de tomate)?\b|\bmolho (de tomate|vermelho|ao sugo)\b/g, 'molho tomate').replace(/\b(suino|suina)\b/g, 'porco');
     var ws = n.split(/\s+/).filter(function (w) { return w && !ALI_STOP[w]; }).map(aliSing), v = {};
     return ws.filter(function (w) { if (v[w]) return false; v[w] = 1; return true; });
   }
@@ -7473,6 +7473,7 @@ window.MOVES = (function () {
     var all = Store.all('alimentos') || {};
     Object.keys(all).forEach(function (k) { var a = all[k]; if (k === '_meta' || !a || !a.g100) return; var n = Math.max(nota(a.alias || '', .15), nota(a.nome || '', .15)); if (n >= .6) out.push({ n: n, a: a }); });
     (TACO || []).forEach(function (x) { if (!(x.v[1] > 0)) return; var n = nota(x.v[0], 0); if (n >= .6) out.push({ n: n, a: tacoAli(x) }); });
+    ALI_BASE.forEach(function (a) { var n = Math.max(nota(a.alias, .1), nota(a.nome, .1)); if (n >= .6) out.push({ n: n, a: Object.assign({ base: true }, a) }); });
     // Havendo opções do mesmo alimento (mesma primeira palavra), mostra só elas.
     var mesmo = out.filter(function (o) { return aliToks(o.a.nome).concat(aliToks(o.a.alias || '')).indexOf(q[0]) >= 0; }); if (mesmo.length) out = mesmo;
     return out.sort(function (a, b) { return b.n - a.n; }).filter(function (o) { var k = aliCanon(o.a.nome); if (vis[k]) return false; vis[k] = 1; return true; }).slice(0, max || 5).map(function (o) { return o.a; });
@@ -7492,6 +7493,7 @@ window.MOVES = (function () {
     { nome: 'Gelatina diet', alias: 'gelatina diet', g100: { kcal: 2, p: 0.7, g: 0, c: 0.2 } },
     { nome: 'Vinho', alias: 'vinho', g100: { kcal: 83, p: 0.1, g: 0, c: 2.6 } },
     { nome: 'Panetone', alias: 'panetone', g100: { kcal: 345, p: 7, g: 13, c: 50 } },
+    { nome: 'Frango grelhado', alias: 'frango grelhado', g100: { kcal: 165, p: 31, g: 3.8, c: 0 } },
     { nome: 'Peixe grelhado', alias: 'peixe grelhado', g100: { kcal: 130, p: 25, g: 3, c: 0 } },
     { nome: 'Peixe frito', alias: 'peixe frito', g100: { kcal: 225, p: 21, g: 13, c: 6 } },
     { nome: 'Carne assada', alias: 'carne assada', g100: { kcal: 215, p: 29, g: 10.5, c: 0 } },
@@ -7509,6 +7511,8 @@ window.MOVES = (function () {
     { nome: 'Leite integral', alias: 'leite integral', g100: { kcal: 60, p: 3.1, g: 3.2, c: 4.7 } },
     { nome: 'Whisky', alias: 'whisky', g100: { kcal: 240, p: 0, g: 0, c: 0 } },
     { nome: 'Purê de batata', alias: 'pure batata', g100: { kcal: 105, p: 2, g: 4, c: 15 } },
+    { nome: 'Macarrão cozido', alias: 'macarrao', g100: { kcal: 150, p: 5.3, g: .9, c: 30.5 } },
+    { nome: 'Molho de tomate', alias: 'molho tomate', g100: { kcal: 38, p: 1.4, g: .9, c: 7.7 } },
     { nome: 'Macarrão à bolonhesa', alias: 'macarrao bolonhesa', g100: { kcal: 150, p: 7, g: 5, c: 19 } },
     { nome: 'Macarrão com molho de tomate', alias: 'macarrao molho tomate', g100: { kcal: 125, p: 4, g: 2, c: 23 } },
     { nome: 'Lasanha à bolonhesa', alias: 'lasanha', g100: { kcal: 165, p: 9, g: 8, c: 14 } },
@@ -7524,6 +7528,8 @@ window.MOVES = (function () {
     // Diferenças que mudam o alimento: zero x comum, tipo de leite, salada de folhas x salada pronta.
     function temz(l) { return l.some(function (w) { return /^(zero|diet|clight|semacucar)$/.test(w); }); }
     if (temz(q) !== temz(ts)) return 0;
+    // Miúdos, gema e clara só quando a pessoa escreveu.
+    if (ts.some(function (w) { return /^(coracao|figado|moela|lingua|bucho|gema|clara|codorna)$/.test(w) && !bate(w, q); })) return 0;
     // Em pó, seco ou concentrado x pronto: a diferença por 100 g é enorme.
     function seco(l) { return l.some(function (w) { return /^(po|desidratado|seco|instantaneo|concentrado|condensado)$/.test(w); }); }
     if (seco(q) !== seco(ts)) return 0;
@@ -7560,13 +7566,34 @@ window.MOVES = (function () {
       ALI_BASE.forEach(function (a) { tenta(a, .05); });
       (TACO || []).forEach(function (x) { if (x.v[1] > 0) tenta(tacoAli(x), 0); });
     }
-    if (!best) return null;
+    // Sobrou alimento escrito que o escolhido não cobre ("macarrão com passata e frango"): soma as partes.
+    var cob = best ? aliToks(best.a.nome + ' ' + (best.a.alias || '')) : [], falta = !best || q.some(function (w) { return !ALI_MOD.test(w) && !/^(azeite|oleo|manteiga)$/.test(w) && !cob.some(function (z) { return z === w || z.indexOf(w) === 0 || w.indexOf(z) === 0; }); });
+    var mis = falta ? aliMistura(t, min) : null;
+    if (mis || !best) return mis;
     // "com azeite", "na manteiga": soma um fio de gordura (3 g por 100 g) quando o alimento escolhido não tem isso no nome.
     var g = t.g || best.est, nm = aliNorm(best.a.nome + ' ' + (best.a.alias || ''));
     if (g && /\b(azeite|oleo|manteiga)\b/.test(t.nome) && !/borrifad|\bsem (azeite|oleo|manteiga)/.test(t.nome) && !/azeite|oleo|manteiga|frit/.test(nm) && !/^(azeite|oleo|manteiga)/.test(t.nome)) {
       best.v = { kcal: best.v.kcal + g * .27, p: best.v.p, g: best.v.g + g * .03, c: best.v.c }; best.a = Object.assign({}, best.a, { nome: best.a.nome + ' com azeite' });
     }
     return best;
+  }
+  /* Prato misturado com peso total ("macarrão com passata e frango desfiado 105 g"): sem um prato parecido, soma as partes.
+     A base fica com 65% do peso e o resto divide os 35%; gordura e açúcar contam 5%. */
+  function aliMistura(t, min) {
+    if (!t.g || t.mist || !/ com /.test(t.nome)) return null;
+    var i = t.nome.indexOf(' com '), base = t.nome.slice(0, i), ex = t.nome.slice(i + 5).split(/\s*,\s*|\s+e\s+|\s+com\s+/).filter(function (x) { return aliToks(x).some(function (w) { return !ALI_MOD.test(w); }); });
+    if (!ex.length || ex.length > 5) return null;
+    function acha(nome) {
+      var x = aliResolve({ txt: nome, nome: nome, g: 100, n: null, un: null, mist: true }, null, min); return x && x.v && !x.fora ? x : null;
+    }
+    var b = acha(base), gord = /^(manteiga|margarina|azeite|oleo|maionese|bacon|acucar|mel|canela|leite em po)\b/, pg = 0, sol = [];
+    if (!b) return null;
+    var ok = ex.every(function (x) { var y = acha(x); if (!y) return false; if (gord.test(x)) pg += .05; sol.push({ v: y.v, gord: gord.test(x) }); return true; });
+    if (!ok) return null;
+    var ns = sol.filter(function (x) { return !x.gord; }).length, v = { kcal: 0, p: 0, g: 0, c: 0 };
+    function soma(y, f) { ['kcal', 'p', 'g', 'c'].forEach(function (k) { v[k] += (y[k] || 0) * f * t.g / 100; }); }
+    soma(b.v, ns ? .65 - pg : 1 - pg); sol.forEach(function (x) { soma(x.v, x.gord ? .05 : .35 / ns); });
+    return { n: min, a: { nome: t.txt.replace(/\s*\d+([.,]\d+)?\s*(g|gr|gramas|ml)\b\.?/i, '').trim() || t.nome, g100: aliMult(v, 100 / t.g), mistura: true }, v: v };
   }
   // Resolve um trecho: o que a pessoa já escolheu nesta refeição, alimento conhecido, receita pelo nome ou nome parecido.
   function aliResolve(t, resolv, aposta) {
@@ -7804,7 +7831,7 @@ window.MOVES = (function () {
         lista.textContent = '';
         var cs = aliCandidatos(d.q || t.nome, d.q ? 8 : 4);
         cs.forEach(function (a) {
-          var b = h('button', { type: 'button', class: 'pend-bt' }, h('span', { text: a.nome }), h('small', { text: nInt(a.g100.kcal) + ' kcal/100 g' + (a.taco ? ' · TACO' : ' · sua tabela') }));
+          var b = h('button', { type: 'button', class: 'pend-bt' }, h('span', { text: a.nome }), h('small', { text: nInt(a.g100.kcal) + ' kcal/100 g' + (a.taco ? ' · TACO' : a.base ? ' · valor médio' : ' · sua tabela') }));
           b.addEventListener('click', function () { var g = gramas(); if (!(g > 0)) { msg.textContent = 'Informe o peso primeiro.'; if (gi) gi.focus(); return; } fim(a.nome, aliMult(a.g100, g / 100), g); });
           lista.appendChild(b);
         });
