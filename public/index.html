@@ -7604,6 +7604,7 @@ window.MOVES = (function () {
     }
     // Sobrou alimento escrito que o escolhido não cobre ("macarrão com passata e frango"): soma as partes.
     var cob = best ? aliToks(best.a.nome + ' ' + (best.a.alias || '')) : [], falta = !best || q.some(function (w) { return !ALI_MOD.test(w) && !/^(azeite|oleo|manteiga)$/.test(w) && !cob.some(function (z) { return z === w || z.indexOf(w) === 0 || w.indexOf(z) === 0; }); });
+    if (falta && min > .7) return null; // com a IA disponível, só fica com o app o que ele reconhece bem; prato misturado vai para ela
     var mis = falta ? aliMistura(t, min) : null;
     if (mis || !best) return mis;
     // "com azeite", "na manteiga": soma um fio de gordura (3 g por 100 g) quando o alimento escolhido não tem isso no nome.
@@ -7950,7 +7951,7 @@ window.MOVES = (function () {
     // Relato simples (sem correções nem receita): calcula no app o que já é conhecido e pede à IA só o resto.
     // Com observação ("não comi a gordura"), a IA ajusta os valores: o cálculo local ignoraria isso.
     var ia = window.iaFoto(!!doc.foto);
-    var cal = doc.relato && (!ia || (!doc.obs && !(doc.ajustes || []).length)) ? aliCalcula(doc.relato, doc.resolv, ia ? 0 : .55) : null;
+    var cal = doc.relato && (!ia || (!doc.obs && !(doc.ajustes || []).length)) ? aliCalcula(doc.relato, doc.resolv, ia ? .8 : .55) : null;
     if (cal && !cal.trechos.length) cal = null;
     if (ia && cal && doc.receita && (forca || doc.foto)) cal = null;
     var exclui = {}; (doc.ia_trechos || []).forEach(function (n) { exclui[n] = 1; });
@@ -7960,7 +7961,7 @@ window.MOVES = (function () {
       cal.itens = cal.itens.filter(function (x) { return !x.fora; }); delete doc.pend;
       doc._id = id;
       if (doc.receita) { var rq = doc.receita; cal.itens = [recItem(rq)].concat(cal.itens); }
-      mealAplica(doc, cal.itens, 'Calculado pelo app com alimentos que você já registrou' + (doc.foto ? '; a foto não foi analisada (toque em Recalcular para usar a IA).' : '.'));
+      mealAplica(doc, cal.itens, (cal.itens.some(function (x) { return x.ap; }) ? 'Calculado pelo app. ≈ é o alimento mais parecido; se não for esse, toque em Trocar, ou em Recalcular para usar a IA' : 'Calculado pelo app com alimentos que você já registrou') + (doc.foto ? '; a foto não foi analisada (toque em Recalcular para usar a IA).' : '.'));
       delete doc._id; doc.origem = 'local';
       Store.set('refeicoes', id, doc); usoLocal('refeicao'); renderFood(); return;
     }
@@ -9832,7 +9833,7 @@ window.MOVES = (function () {
     recLinhas(r.ingredientes).forEach(function (x) {
       var txt = (((x.q || '').trim() ? x.q.trim() + ' ' : '') + x.n).replace(/\bcol\.\s*/i, 'colher de ').replace(/\bx[ií]c\.\s*/i, 'xicara ').replace(/colher de (?!sopa|ch[aá]|sobremesa)(de )?/i, 'colher ').trim();
       var t = aliLe(txt), zero = REC_ZERO.test(aliNorm(t.nome)) || /\ba gosto\b/.test(aliNorm(txt));
-      var a = (r.resolv || {})[txt] || !zero ? aliResolve(t, r.resolv, window.iaFoto(false) ? 0 : .85) : { nome: x.n, v: { kcal: 0, p: 0, g: 0, c: 0 }, gramas: t.g };
+      var a = (r.resolv || {})[txt] || !zero ? aliResolve(t, r.resolv, .85) : { nome: x.n, v: { kcal: 0, p: 0, g: 0, c: 0 }, gramas: t.g };
       if (!a) { faltam.push(txt); return; }
       if (a.fora) return;
       if (!a.gramas && !zero) semPeso++;
@@ -10429,7 +10430,7 @@ window.MOVES = (function () {
         return;
       }
       if (!TACO && !tacoFalhou) tacoCarrega().then(renderPre, function () { tacoFalhou = true; });
-      var cal = aliCalcula(v, null, window.iaFoto(!!(foodFile || foodLendo)) ? 0 : .55);
+      var cal = aliCalcula(v, null, window.iaFoto(!!(foodFile || foodLendo)) ? .8 : .55);
       if (!cal.trechos.length) { el.hidden = true; return; }
       el.hidden = false; semQtdOk = false;
       var est = foodFile || foodLendo || aliEstima(v);
@@ -10437,7 +10438,7 @@ window.MOVES = (function () {
       if (est) el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: foodFile || foodLendo ? iaP ? '📷 Sem quantidade, a IA estima pela foto.' : '📷 A foto fica só como registro; o cálculo sai do texto.' : iaP ? '≈ Sem balança: a IA estima as porções.' : '≈ Sem balança: o app sugere um peso médio e você confirma.' })));
       cal.trechos.forEach(function (t, i) {
         var k = cal.itens[i], ex = preExclui[t.nome];
-        if (!t.g && !t.n && !t.amb && (!k || ex) && est) { el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: (iaP ? 'A IA vai estimar: ' : 'Você escolhe ao salvar: ') + t.txt }))); return; }
+        if (!t.g && !t.n && !t.amb && (!k || ex) && (est || iaP)) { el.appendChild(h('div', { class: 'fp-it ia' }, h('span', { text: (iaP ? 'A IA vai estimar: ' : 'Você escolhe ao salvar: ') + t.txt }))); return; }
         if (!t.g && !t.n && !t.amb && (!k || ex)) { el.appendChild(h('div', { class: 'fp-it falta' }, h('span', { text: '⚠ Falta a quantidade: ' + t.txt }))); return; }
         if (k && !ex) {
           var b = h('button', { type: 'button', class: 'link', text: 'Não é este' });
@@ -10518,8 +10519,8 @@ window.MOVES = (function () {
       e.preventDefault();
       var relato = $('food-relato').value.trim(), obs = $('food-obs').value.trim(), msg = $('food-msg'), f = foodFile;
       // Sem quantidade em algum alimento: avisa antes de calcular (com foto, a IA pode estimar pela imagem).
-      if (relato && !f && !foodLendo && !semQtdOk && !foodRec.id && !aliEstima(relato + ' ' + obs) && !mealIdem(relato)) {
-        var falta = semQtd(aliCalcula(relato, null, window.iaFoto(false) ? 0 : .55));
+      if (relato && !f && !foodLendo && !semQtdOk && !window.iaFoto(false) && !foodRec.id && !aliEstima(relato + ' ' + obs) && !mealIdem(relato)) {
+        var falta = semQtd(aliCalcula(relato, null, window.iaFoto(false) ? .8 : .55));
         if (falta.length) {
           msg.textContent = '';
           msg.appendChild(document.createTextNode('Falta a quantidade de: ' + falta.map(function (t) { return t.txt.trim(); }).join(', ') + '. Informe em gramas ou unidades (ex.: "frango assado 150g"), tire uma foto do prato ou, sem balança, ' + (window.iaFoto(false) ? 'deixe a IA estimar. ' : 'toque em estimar: o app sugere um peso médio. ')));
